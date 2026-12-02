@@ -40,6 +40,13 @@ class AuthRepositoryImpl(
         Unit
     }
 
+    override fun onSessionRejected(): Boolean {
+        if (!prefs.getBoolean(KEY_SIGNED_IN, false)) return false
+        prefs.edit().remove(KEY_SIGNED_IN).apply()
+        cookieJar.clear()
+        return true
+    }
+
     private companion object {
         const val KEY_SIGNED_IN = "signed_in"
     }

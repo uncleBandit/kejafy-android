@@ -1,9 +1,8 @@
 package com.pitahmzalendo.kejafy.feature.favorites.presentation
 
-import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyListing
+import com.pitahmzalendo.kejafy.feature.favorites.domain.repository.SavedListing
 
 data class FavoritesUiState(
-    val favorites: List<PropertyListing> = emptyList(),
-    val isLoading: Boolean = false,
-    val error: String? = null
+    val isLoading: Boolean = true,
+    val saved: List<SavedListing> = emptyList()
 )

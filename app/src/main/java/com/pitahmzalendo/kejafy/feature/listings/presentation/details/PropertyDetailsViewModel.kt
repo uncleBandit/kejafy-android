@@ -3,6 +3,10 @@ package com.pitahmzalendo.kejafy.feature.listings.presentation.details
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pitahmzalendo.kejafy.core.network.userMessage
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingComment
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ReportReason
+import com.pitahmzalendo.kejafy.feature.listings.domain.repository.ListingRepository
 import com.pitahmzalendo.kejafy.feature.listings.domain.usecase.GetListingCommentsUseCase
 import com.pitahmzalendo.kejafy.feature.listings.domain.usecase.GetListingUseCase
 import com.pitahmzalendo.kejafy.feature.messaging.domain.usecase.StartConversationUseCase
@@ -20,7 +24,8 @@ import retrofit2.HttpException
 class PropertyDetailsViewModel(
     private val getListingUseCase: GetListingUseCase,
     private val getListingCommentsUseCase: GetListingCommentsUseCase,
-    private val startConversationUseCase: StartConversationUseCase
+    private val startConversationUseCase: StartConversationUseCase,
+    private val listingRepository: ListingRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PropertyDetailsUiState())
@@ -78,6 +83,54 @@ class PropertyDetailsViewModel(
                     }
                     _uiState.update { it.copy(isStartingChat = false, message = message) }
                 }
+        }
+    }
+
+    fun toggleLike() {
+        val listing = _uiState.value.listing ?: return
+        val liked = !listing.likedByMe
+        _uiState.update { it.copy(listing = listing.copy(likedByMe = liked, likeCount = (listing.likeCount + if (liked) 1 else -1).coerceAtLeast(0))) }
+        viewModelScope.launch {
+            listingRepository.setLiked(listing.id, liked).onFailure { e ->
+                _uiState.update { it.copy(listing = listing, message = e.userMessage("Couldn't update your like.")) }
+            }
+        }
+    }
+
+    fun replyTo(comment: ListingComment?) = _uiState.update { it.copy(replyingTo = comment) }
+
+    fun postComment(body: String) {
+        val listing = _uiState.value.listing ?: return
+        if (body.isBlank() || _uiState.value.isPostingComment) return
+        val parent = _uiState.value.replyingTo
+        _uiState.update { it.copy(isPostingComment = true) }
+        viewModelScope.launch {
+            listingRepository.postComment(listing.id, body, parent?.id)
+                .onSuccess { comment ->
+                    _uiState.update {
+                        it.copy(
+                            isPostingComment = false,
+                            replyingTo = null,
+                            postedCount = it.postedCount + 1,
+                            comments = it.comments + comment,
+                            listing = it.listing?.let { l -> l.copy(commentCount = l.commentCount + 1) }
+                        )
+                    }
+                }
+                .onFailure { e ->
+                    val message = if (e is HttpException && e.code() == 403) "Asking questions is for members. Join to ask the agent directly."
+                    else e.userMessage("Couldn't post that. Please try again.")
+                    _uiState.update { it.copy(isPostingComment = false, message = message) }
+                }
+        }
+    }
+
+    fun report(reason: ReportReason, details: String?) {
+        val listing = _uiState.value.listing ?: return
+        viewModelScope.launch {
+            listingRepository.reportListing(listing.id, reason, details)
+                .onSuccess { showMessage("Thanks. Our team will look into it.") }
+                .onFailure { e -> showMessage(e.userMessage("Couldn't send the report.")) }
         }
     }
 

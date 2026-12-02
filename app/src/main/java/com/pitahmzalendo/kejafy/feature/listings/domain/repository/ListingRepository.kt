@@ -4,6 +4,7 @@ import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingComment
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingFilters
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PagedResult
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyListing
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ReportReason
 
 interface ListingRepository {
 
@@ -19,4 +20,11 @@ interface ListingRepository {
     ): Result<PagedResult<PropertyListing>>
 
     suspend fun getComments(listingId: Long): Result<List<ListingComment>>
+
+    suspend fun setLiked(listingId: Long, liked: Boolean): Result<Unit>
+
+    /** [parentId] makes it a reply. Needs a member (or the listing's agent). */
+    suspend fun postComment(listingId: Long, body: String, parentId: Long?): Result<ListingComment>
+
+    suspend fun reportListing(listingId: Long, reason: ReportReason, details: String?): Result<Unit>
 }

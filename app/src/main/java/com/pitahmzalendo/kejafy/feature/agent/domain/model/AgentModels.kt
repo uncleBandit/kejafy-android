@@ -53,7 +53,10 @@ data class AgentListing(
     val commentCount: Long,
     val videos: List<PropertyMedia.Video>,
     val amenities: List<Amenity>,
-    val environment: EnvironmentRatings
+    val environment: EnvironmentRatings,
+    /** Only filled in for admins reviewing someone else's listing. */
+    val agentName: String? = null,
+    val agentPhone: String? = null
 )
 
 /** What the agent types into the listing form. */
@@ -96,4 +99,4 @@ enum class NearbyPlaceType(val label: String, val category: AmenityCategory) {
     PETROL_STATION("Petrol station", AmenityCategory.FUEL)
 }
 
-enum class UploadPurpose { LISTING_VIDEO, LISTING_PHOTO, KYC_DOCUMENT }
+enum class UploadPurpose { LISTING_VIDEO, LISTING_PHOTO, KYC_DOCUMENT, AVATAR }

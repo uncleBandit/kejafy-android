@@ -38,6 +38,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyReel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,6 +66,9 @@ import com.pitahmzalendo.kejafy.ui.theme.KejaMintBright
 fun ReelFeedScreen(
     state: ReelFeedUiState,
     isSignedIn: Boolean,
+    savedIds: Set<Long>,
+    onSaveClick: (PropertyReel) -> Unit,
+    onMessageShown: () -> Unit,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onLikeClick: (Long) -> Unit,
@@ -80,7 +87,7 @@ fun ReelFeedScreen(
             .background(Color.Black)
     ) {
         when {
-            state.reels.isNotEmpty() -> Feed(state, isSignedIn, onLoadMore, onLikeClick, onShareClick, onViewPropertyClick, onUnlockClick)
+            state.reels.isNotEmpty() -> Feed(state, isSignedIn, savedIds, onSaveClick, onLoadMore, onLikeClick, onShareClick, onViewPropertyClick, onUnlockClick)
             state.isLoading -> FeedLoading()
             state.error != null -> FeedMessage(
                 icon = Icons.Rounded.CloudOff,
@@ -103,6 +110,21 @@ fun ReelFeedScreen(
         }
 
         TopBar(state.filter, onFilterChange, onMapClick)
+
+        val snackbarHostState = remember { SnackbarHostState() }
+        LaunchedEffect(state.message) {
+            state.message?.let {
+                snackbarHostState.showSnackbar(it)
+                onMessageShown()
+            }
+        }
+        SnackbarHost(
+            snackbarHostState,
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = LocalBottomBarInset.current)
+        )
     }
 }
 
@@ -110,6 +132,8 @@ fun ReelFeedScreen(
 private fun Feed(
     state: ReelFeedUiState,
     isSignedIn: Boolean,
+    savedIds: Set<Long>,
+    onSaveClick: (PropertyReel) -> Unit,
     onLoadMore: () -> Unit,
     onLikeClick: (Long) -> Unit,
     onShareClick: (Long) -> Unit,
@@ -139,7 +163,9 @@ private fun Feed(
             ReelOverlay(
                 reel = reel,
                 isSignedIn = isSignedIn,
+                isSaved = reel.propertyId in savedIds,
                 onLikeClick = { onLikeClick(reel.propertyId) },
+                onSaveClick = { onSaveClick(reel) },
                 onCommentsClick = { onViewPropertyClick(reel.propertyId) },
                 onShareClick = { onShareClick(reel.propertyId) },
                 onDetailsClick = { onViewPropertyClick(reel.propertyId) },

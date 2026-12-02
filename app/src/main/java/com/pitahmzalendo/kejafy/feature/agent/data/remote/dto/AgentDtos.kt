@@ -23,6 +23,11 @@ data class AgentApplicationRequestDto(
 
 data class AgentApplicationDto(
     val id: Long,
+    val applicantName: String?,
+    val idNumber: String?,
+    val idDocumentFrontUrl: String?,
+    val idDocumentBackUrl: String?,
+    val selfieUrl: String?,
     val status: String,
     val rejectionReason: String?,
     val submittedAt: String?,
@@ -58,6 +63,8 @@ data class EnvironmentRequestDto(
 
 data class AgentListingDto(
     val id: Long,
+    val agentName: String?,
+    val agentPhone: String?,
     val title: String,
     val description: String?,
     val propertyType: String,

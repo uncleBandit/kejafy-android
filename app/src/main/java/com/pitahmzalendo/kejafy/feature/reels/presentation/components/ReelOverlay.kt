@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Bathtub
 import androidx.compose.material.icons.rounded.Bed
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -65,7 +67,9 @@ import com.pitahmzalendo.kejafy.ui.theme.KejaInk
 fun ReelOverlay(
     reel: PropertyReel,
     isSignedIn: Boolean,
+    isSaved: Boolean,
     onLikeClick: () -> Unit,
+    onSaveClick: () -> Unit,
     onCommentsClick: () -> Unit,
     onShareClick: () -> Unit,
     onDetailsClick: () -> Unit,
@@ -110,7 +114,7 @@ fun ReelOverlay(
                 DetailsLink(onDetailsClick)
             }
             Spacer(Modifier.width(12.dp))
-            ActionRail(reel, onLikeClick, onCommentsClick, onShareClick)
+            ActionRail(reel, isSaved, onLikeClick, onSaveClick, onCommentsClick, onShareClick)
         }
     }
 }
@@ -275,7 +279,14 @@ private fun Spec(icon: ImageVector, text: String) {
 // ----------------------------------------------------------------------
 
 @Composable
-private fun ActionRail(reel: PropertyReel, onLikeClick: () -> Unit, onCommentsClick: () -> Unit, onShareClick: () -> Unit) {
+private fun ActionRail(
+    reel: PropertyReel,
+    isSaved: Boolean,
+    onLikeClick: () -> Unit,
+    onSaveClick: () -> Unit,
+    onCommentsClick: () -> Unit,
+    onShareClick: () -> Unit
+) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -289,6 +300,13 @@ private fun ActionRail(reel: PropertyReel, onLikeClick: () -> Unit, onCommentsCl
             onClick = onLikeClick
         )
         RailButton(Icons.Rounded.ChatBubble, formatCount(reel.commentCount), contentDescription = "Comments", onClick = onCommentsClick)
+        RailButton(
+            icon = if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+            label = if (isSaved) "Saved" else "Save",
+            tint = if (isSaved) KejaAmber else Color.White,
+            contentDescription = if (isSaved) "Remove from saved" else "Save",
+            onClick = onSaveClick
+        )
         RailButton(Icons.Rounded.Share, "Share", contentDescription = "Share", onClick = onShareClick)
     }
 }

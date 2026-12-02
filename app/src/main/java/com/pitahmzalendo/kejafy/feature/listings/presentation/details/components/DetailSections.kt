@@ -19,6 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bolt
@@ -258,6 +262,12 @@ fun QuestionsSection(
     comments: List<ListingComment>,
     totalCount: Long,
     needsSignIn: Boolean,
+    isSignedIn: Boolean,
+    replyingTo: ListingComment?,
+    isPosting: Boolean,
+    postedCount: Int,
+    onPost: (String) -> Unit,
+    onReplyTo: (ListingComment?) -> Unit,
     onSignInClick: () -> Unit
 ) {
     SectionHeader(
@@ -298,16 +308,90 @@ fun QuestionsSection(
             Column(Modifier.padding(vertical = 6.dp)) {
                 val replies = comments.filter { it.parentId != null }.groupBy { it.parentId }
                 comments.filter { it.parentId == null }.forEach { question ->
-                    CommentRow(question, isReply = false)
-                    replies[question.id].orEmpty().forEach { CommentRow(it, isReply = true) }
+                    CommentRow(question, isReply = false, onReply = if (isSignedIn) ({ onReplyTo(question) }) else null)
+                    replies[question.id].orEmpty().forEach { CommentRow(it, isReply = true, onReply = null) }
                 }
+            }
+        }
+    }
+    if (!needsSignIn) {
+        Spacer(Modifier.height(12.dp))
+        if (isSignedIn) QuestionComposer(replyingTo, isPosting, postedCount, onPost, onCancelReply = { onReplyTo(null) })
+        else Text(
+            "Sign in to ask the agent a question",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .clip(CircleShape)
+                .clickable(onClick = onSignInClick)
+                .padding(vertical = 6.dp, horizontal = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun QuestionComposer(
+    replyingTo: ListingComment?,
+    isPosting: Boolean,
+    postedCount: Int,
+    onPost: (String) -> Unit,
+    onCancelReply: () -> Unit
+) {
+    var text by remember(postedCount) { mutableStateOf("") }
+    Column {
+        if (replyingTo != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+                Text(
+                    "Replying to ${replyingTo.authorName}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    "Cancel",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable(onClick = onCancelReply).padding(4.dp)
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(1000) },
+                placeholder = { Text(if (replyingTo != null) "Write a reply" else "Ask about water, parking, deposit…") },
+                shape = RoundedCornerShape(18.dp),
+                maxLines = 4,
+                enabled = !isPosting,
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface
+                ),
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(if (text.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(enabled = text.isNotBlank() && !isPosting) { onPost(text) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (isPosting) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                else Icon(
+                    Icons.AutoMirrored.Rounded.Send,
+                    contentDescription = "Send",
+                    tint = if (text.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CommentRow(comment: ListingComment, isReply: Boolean) {
+private fun CommentRow(comment: ListingComment, isReply: Boolean, onReply: (() -> Unit)?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -323,6 +407,18 @@ private fun CommentRow(comment: ListingComment, isReply: Boolean) {
             }
             Spacer(Modifier.height(2.dp))
             Text(comment.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            if (onReply != null) {
+                Text(
+                    "Reply",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onReply)
+                        .padding(vertical = 2.dp)
+                )
+            }
         }
     }
 }

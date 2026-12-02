@@ -3,6 +3,9 @@ package com.pitahmzalendo.kejafy.feature.reels.presentation
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pitahmzalendo.kejafy.core.network.userMessage
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyReel
+import com.pitahmzalendo.kejafy.feature.listings.domain.repository.ListingRepository
 import com.pitahmzalendo.kejafy.feature.listings.domain.usecase.GetReelFeedUseCase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,7 +15,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class ReelFeedViewModel(
-    private val getReelFeedUseCase: GetReelFeedUseCase
+    private val getReelFeedUseCase: GetReelFeedUseCase,
+    private val listingRepository: ListingRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReelFeedUiState())
@@ -73,6 +77,25 @@ class ReelFeedViewModel(
                     _uiState.update { it.copy(isLoadingMore = false) }
                 }
         }
+    }
+
+    /** Optimistic: the heart changes at once and reverts if the server says no. */
+    fun toggleLike(propertyId: Long) {
+        val reel = _uiState.value.reels.firstOrNull { it.propertyId == propertyId } ?: return
+        val liked = !reel.likedByMe
+        updateReel(propertyId) { it.copy(likedByMe = liked, likeCount = (it.likeCount + if (liked) 1 else -1).coerceAtLeast(0)) }
+        viewModelScope.launch {
+            listingRepository.setLiked(propertyId, liked).onFailure { error ->
+                updateReel(propertyId) { it.copy(likedByMe = reel.likedByMe, likeCount = reel.likeCount) }
+                _uiState.update { it.copy(message = error.userMessage("Couldn't update your like.")) }
+            }
+        }
+    }
+
+    fun messageShown() = _uiState.update { it.copy(message = null) }
+
+    private fun updateReel(propertyId: Long, transform: (PropertyReel) -> PropertyReel) = _uiState.update { state ->
+        state.copy(reels = state.reels.map { if (it.propertyId == propertyId) transform(it) else it })
     }
 
     private companion object {

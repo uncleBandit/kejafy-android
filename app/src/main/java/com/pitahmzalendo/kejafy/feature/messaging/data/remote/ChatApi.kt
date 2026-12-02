@@ -6,10 +6,10 @@ import retrofit2.http.*
 
 interface ChatApi {
     @GET("api/v1/conversations")
-    suspend fun getConversations(): PageDto<ConversationResponseDto>
+    suspend fun getConversations(@Query("size") size: Int = 100): PageDto<ConversationResponseDto>
 
     @GET("api/v1/conversations/{id}/messages")
-    suspend fun getMessages(@Path("id") id: Long): PageDto<MessageResponseDto>
+    suspend fun getMessages(@Path("id") id: Long, @Query("size") size: Int = 200): PageDto<MessageResponseDto>
 
     @POST("api/v1/conversations/{id}/messages")
     suspend fun sendMessage(

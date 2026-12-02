@@ -15,6 +15,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.pitahmzalendo.kejafy.feature.profile.presentation.ProfileViewModel
+import com.pitahmzalendo.kejafy.feature.profile.presentation.MembershipViewModel
+import com.pitahmzalendo.kejafy.feature.profile.presentation.EditProfileViewModel
+import com.pitahmzalendo.kejafy.feature.profile.data.AccountApi
+import com.pitahmzalendo.kejafy.feature.profile.data.AccountRepositoryImpl
+import com.pitahmzalendo.kejafy.core.auth.SessionEvents
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import com.pitahmzalendo.kejafy.feature.admin.data.AdminRepositoryImpl
+import com.pitahmzalendo.kejafy.feature.admin.data.remote.AdminApi
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminViewModel
 import com.pitahmzalendo.kejafy.core.location.AndroidLocationTracker
 import com.pitahmzalendo.kejafy.feature.agent.data.MediaTools
 import com.pitahmzalendo.kejafy.feature.agent.data.MediaUploader
@@ -58,8 +69,6 @@ import com.pitahmzalendo.kejafy.feature.listings.domain.usecase.SearchListingsUs
 import com.pitahmzalendo.kejafy.feature.map.presentation.MapViewModel
 import com.pitahmzalendo.kejafy.feature.listings.presentation.search.SearchViewModel
 import com.pitahmzalendo.kejafy.feature.favorites.data.repository.FavoriteRepositoryImpl
-import com.pitahmzalendo.kejafy.feature.favorites.domain.usecase.GetFavoritesUseCase
-import com.pitahmzalendo.kejafy.feature.favorites.domain.usecase.ToggleFavoriteUseCase
 import com.pitahmzalendo.kejafy.feature.favorites.presentation.FavoritesViewModel
 import com.pitahmzalendo.kejafy.feature.messaging.data.remote.ChatApi
 import com.pitahmzalendo.kejafy.feature.messaging.data.repository.ChatRepositoryImpl
@@ -100,19 +109,24 @@ class MainActivity : ComponentActivity() {
         val getReelFeedUseCase = GetReelFeedUseCase(reelRepo)
         val searchListingsUseCase = SearchListingsUseCase(listingRepo)
 
-        val database: AppDatabase = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "kejafy_db").build()
-        val favoriteRepo = FavoriteRepositoryImpl(database.favoriteDao(), listingApi)
-        val getFavoritesUseCase = GetFavoritesUseCase(favoriteRepo)
-        val toggleFavoriteUseCase = ToggleFavoriteUseCase(favoriteRepo)
+        val database: AppDatabase = Room.databaseBuilder(applicationContext, AppDatabase::class.java, "kejafy_db")
+            // Only saved homes live here; losing them on a schema change is acceptable.
+            .fallbackToDestructiveMigration(dropAllTables = true)
+            .build()
+        val favoriteRepo = FavoriteRepositoryImpl(database.favoriteDao())
 
         val authRepo = AuthRepositoryImpl(
             KejafyNetworkClient.createService<AuthApi>(),
             KejafyNetworkClient.cookieJar,
             applicationContext.getSharedPreferences("kejafy_auth", MODE_PRIVATE)
         )
+        KejafyNetworkClient.onUnauthorized = {
+            if (authRepo.onSessionRejected()) SessionEvents.expired.tryEmit(Unit)
+        }
         val googleCredentialClient = GoogleCredentialClient(BuildConfig.GOOGLE_SERVER_CLIENT_ID)
         val signInWithGoogleUseCase = SignInWithGoogleUseCase(authRepo)
 
+        val accountRepo = AccountRepositoryImpl(KejafyNetworkClient.createService<AccountApi>())
         val mediaTools = MediaTools(applicationContext)
         val agentApi = KejafyNetworkClient.createService<AgentApi>()
         val agentRepo = AgentRepositoryImpl(agentApi, MediaUploader(agentApi, contentResolver))
@@ -161,7 +175,7 @@ class MainActivity : ComponentActivity() {
                     val reelFeedViewModel: ReelFeedViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return ReelFeedViewModel(getReelFeedUseCase) as T
+                                return ReelFeedViewModel(getReelFeedUseCase, listingRepo) as T
                             }
                         }
                     )
@@ -169,7 +183,7 @@ class MainActivity : ComponentActivity() {
                     val propertyDetailsViewModel: PropertyDetailsViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return PropertyDetailsViewModel(getListingUseCase, getListingCommentsUseCase, startConversationUseCase) as T
+                                return PropertyDetailsViewModel(getListingUseCase, getListingCommentsUseCase, startConversationUseCase, listingRepo) as T
                             }
                         }
                     )
@@ -177,7 +191,7 @@ class MainActivity : ComponentActivity() {
                     val mapViewModel: MapViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return MapViewModel(getListingsUseCase) as T
+                                return MapViewModel(searchListingsUseCase, AndroidLocationTracker(applicationContext)) as T
                             }
                         }
                     )
@@ -193,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     val favoritesViewModel: FavoritesViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return FavoritesViewModel(getFavoritesUseCase, toggleFavoriteUseCase) as T
+                                return FavoritesViewModel(favoriteRepo) as T
                             }
                         }
                     )
@@ -209,7 +223,7 @@ class MainActivity : ComponentActivity() {
                     val profileViewModel: ProfileViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return ProfileViewModel(authRepo) as T
+                                return ProfileViewModel(authRepo, accountRepo) as T
                             }
                         }
                     )
@@ -229,6 +243,41 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     )
+
+                    val adminViewModel: AdminViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return AdminViewModel(AdminRepositoryImpl(KejafyNetworkClient.createService<AdminApi>())) as T
+                            }
+                        }
+                    )
+
+                    val membershipViewModel: MembershipViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return MembershipViewModel(accountRepo) as T
+                            }
+                        }
+                    )
+
+                    val editProfileViewModel: EditProfileViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return EditProfileViewModel(accountRepo, agentRepo, mediaTools) as T
+                            }
+                        }
+                    )
+
+                    // A signed-in request came back 401: the server forgot our session
+                    // (e.g. after a restart). Sign out locally and say so, once.
+                    val context = LocalContext.current
+                    LaunchedEffect(Unit) {
+                        SessionEvents.expired.collect {
+                            signInViewModel.signedOut()
+                            reelFeedViewModel.loadFeed()
+                            Toast.makeText(context, "Your session expired. Please sign in again.", Toast.LENGTH_LONG).show()
+                        }
+                    }
 
                     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
                         ?: startDestination
@@ -252,6 +301,9 @@ class MainActivity : ComponentActivity() {
                                 profileViewModel = profileViewModel,
                                 agentHubViewModel = agentHubViewModel,
                                 listingEditorViewModel = listingEditorViewModel,
+                                adminViewModel = adminViewModel,
+                                membershipViewModel = membershipViewModel,
+                                editProfileViewModel = editProfileViewModel,
                                 signOut = {
                                     profileViewModel.signOut {
                                         signInViewModel.signedOut()

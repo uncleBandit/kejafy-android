@@ -33,6 +33,13 @@ android {
             "GOOGLE_SERVER_CLIENT_ID",
             "\"${localProperties.getProperty("kejafy.googleServerClientId", "")}\""
         )
+
+        // Google Maps SDK key (Maps SDK for Android, restricted to this app).
+        // Set kejafy.mapsApiKey in local.properties; without it the map screen
+        // falls back to a "homes near me" list.
+        val mapsApiKey = localProperties.getProperty("kejafy.mapsApiKey", "")
+        manifestPlaceholders["mapsApiKey"] = mapsApiKey
+        buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
     }
 
     buildTypes {

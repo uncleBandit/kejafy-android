@@ -26,7 +26,8 @@ fun ListingFeedItemDto.toDomain(): PropertyListing {
         isLocked = locked,
         likeCount = likeCount,
         commentCount = commentCount,
-        likedByMe = likedByMe
+        likedByMe = likedByMe,
+        distanceKm = distanceKm
     )
 }
 

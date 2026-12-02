@@ -3,48 +3,21 @@ package com.pitahmzalendo.kejafy.feature.favorites.data.repository
 import com.pitahmzalendo.kejafy.core.database.FavoriteDao
 import com.pitahmzalendo.kejafy.core.database.FavoriteEntity
 import com.pitahmzalendo.kejafy.feature.favorites.domain.repository.FavoriteRepository
-import com.pitahmzalendo.kejafy.feature.listings.data.remote.ListingApi
-import com.pitahmzalendo.kejafy.feature.listings.domain.model.*
+import com.pitahmzalendo.kejafy.feature.favorites.domain.repository.SavedListing
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import java.math.BigDecimal
 
-class FavoriteRepositoryImpl(
-    private val dao: FavoriteDao,
-    private val api: ListingApi
-) : FavoriteRepository {
+class FavoriteRepositoryImpl(private val dao: FavoriteDao) : FavoriteRepository {
 
-    override fun getFavorites(): Flow<List<PropertyListing>> {
-        return dao.getAllFavorites().map { entities ->
-            entities.map { entity ->
-                PropertyListing(
-                    id = entity.listingId,
-                    title = entity.title,
-                    description = null,
-                    listingType = ListingType.RENT,
-                    propertyType = PropertyType.APARTMENT,
-                    price = Money(BigDecimal(entity.price.replace(Regex("[^0-9.]"), "")), "KES"),
-                    location = PropertyLocation(0.0, 0.0, neighbourhood = entity.neighbourhood),
-                    bedrooms = null,
-                    bathrooms = null,
-                    amenities = emptyList(),
-                    media = emptyList(),
-                    environmentScore = null,
-                    agent = null
-                )
-            }
-        }
+    override val saved: Flow<List<SavedListing>> = dao.getAllFavorites().map { list ->
+        list.map { SavedListing(it.listingId, it.title, it.neighbourhood, it.priceLabel, it.thumbnailUrl, it.isLocked) }
     }
 
-    override suspend fun toggleFavorite(listingId: Long): Result<Unit> {
-        // In a real app, you'd fetch the listing details first or pass the entity
-        // For now, we'll implement the sync logic
-        return Result.success(Unit) 
-    }
+    override val savedIds: Flow<Set<Long>> = dao.getFavoriteIds().map { it.toSet() }
 
-    override fun isFavorite(listingId: Long): Flow<Boolean> {
-        return dao.isFavorite(listingId)
-    }
-    
-    // Additional methods for syncing with backend Like API can be added here
+    override suspend fun save(listing: SavedListing) = dao.insertFavorite(
+        FavoriteEntity(listing.listingId, listing.title, listing.neighbourhood, listing.priceLabel, listing.thumbnailUrl, listing.isLocked)
+    )
+
+    override suspend fun remove(listingId: Long) = dao.deleteFavorite(listingId)
 }
