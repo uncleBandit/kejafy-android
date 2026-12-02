@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HelpOutline
@@ -47,7 +48,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.pitahmzalendo.kejafy.core.auth.AuthUser
+import com.pitahmzalendo.kejafy.feature.profile.domain.UserProfile
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import com.pitahmzalendo.kejafy.core.auth.UserRole
 import com.pitahmzalendo.kejafy.ui.theme.KejaAmber
 import com.pitahmzalendo.kejafy.ui.theme.KejaForest
@@ -60,6 +63,10 @@ fun ProfileScreen(
     state: ProfileUiState,
     onSignInClick: () -> Unit,
     onSignOutClick: () -> Unit,
+    onAgentClick: () -> Unit,
+    onAdminClick: () -> Unit,
+    onMembershipClick: () -> Unit,
+    onEditProfileClick: () -> Unit,
     onComingSoon: (String) -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier
@@ -95,20 +102,40 @@ fun ProfileScreen(
                         .height(140.dp),
                     contentAlignment = Alignment.Center
                 ) { CircularProgressIndicator() }
-                else -> UserCard(state.user)
+                else -> UserCard(state.user, onEditProfileClick)
             }
 
             Spacer(Modifier.height(24.dp))
             SectionLabel("Your KejaFy")
             MenuCard {
-                MenuRow(Icons.Rounded.WorkspacePremium, "Membership", if (state.isSignedIn) "Free plan" else "Sign in first", KejaAmber) {
-                    onComingSoon("Memberships are coming soon.")
-                }
+                MenuRow(
+                    Icons.Rounded.WorkspacePremium,
+                    "Membership",
+                    when {
+                        !state.isSignedIn -> "Unlock prices, locations and agent chat"
+                        state.membership?.active == true -> "Active until ${formatInstant(state.membership.expiresAt) ?: "—"}"
+                        else -> "Free plan · upgrade to unlock everything"
+                    },
+                    KejaAmber,
+                    onClick = onMembershipClick
+                )
                 MenuRow(Icons.Rounded.Tune, "Home preferences", "Area, type and budget") {
                     onComingSoon("Editing preferences is coming soon.")
                 }
-                MenuRow(Icons.Rounded.Storefront, "List your property", "Become a verified agent") {
-                    onComingSoon("Agent sign-up in the app is coming soon.")
+                val isAgent = state.user?.role == UserRole.AGENT || state.user?.role == UserRole.ADMIN
+                MenuRow(
+                    Icons.Rounded.Storefront,
+                    if (isAgent) "Agent dashboard" else "List your property",
+                    if (isAgent) "Your listings, videos and reviews" else "Become a verified agent",
+                    onClick = onAgentClick
+                )
+            }
+
+            if (state.user?.role == UserRole.ADMIN) {
+                Spacer(Modifier.height(20.dp))
+                SectionLabel("Admin")
+                MenuCard {
+                    MenuRow(Icons.Rounded.AdminPanelSettings, "Admin console", "Review agents, listings and reports", onClick = onAdminClick)
                 }
             }
 
@@ -192,7 +219,7 @@ private fun Benefit(icon: ImageVector, text: String) {
 }
 
 @Composable
-private fun UserCard(user: AuthUser?) {
+private fun UserCard(user: UserProfile?, onEditClick: () -> Unit) {
     val name = user?.let { "${it.firstName} ${it.lastName}".trim() }.orEmpty().ifBlank { "KejaFy member" }
     val shape = RoundedCornerShape(28.dp)
     Row(
@@ -216,6 +243,9 @@ private fun UserCard(user: AuthUser?) {
                 color = Color.White,
                 style = MaterialTheme.typography.titleLarge
             )
+            user?.avatarUrl?.let {
+                AsyncImage(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(64.dp))
+            }
         }
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
@@ -223,6 +253,16 @@ private fun UserCard(user: AuthUser?) {
             user?.email?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Text(
+                "Edit profile",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onEditClick)
+                    .padding(vertical = 2.dp)
+            )
             user?.role?.let { role ->
                 Spacer(Modifier.height(8.dp))
                 Text(

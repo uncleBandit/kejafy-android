@@ -4,6 +4,8 @@ data class ConversationResponseDto(
     val id: Long,
     val otherParticipantName: String,
     val otherParticipantAvatarUrl: String?,
+    val originListingId: Long?,
+    val originListingTitle: String?,
     val unreadCount: Long,
     val lastMessageAt: String?
 )

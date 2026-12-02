@@ -16,5 +16,6 @@ data class ReelFeedUiState(
     val isLoadingMore: Boolean = false,
     val error: String? = null,
     val nextCursor: String? = null,
-    val hasMore: Boolean = false
+    val hasMore: Boolean = false,
+    val message: String? = null
 )

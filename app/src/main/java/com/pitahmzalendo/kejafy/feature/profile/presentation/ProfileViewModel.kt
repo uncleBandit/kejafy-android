@@ -4,7 +4,9 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pitahmzalendo.kejafy.core.auth.AuthRepository
-import com.pitahmzalendo.kejafy.core.auth.AuthUser
+import com.pitahmzalendo.kejafy.feature.profile.domain.AccountRepository
+import com.pitahmzalendo.kejafy.feature.profile.domain.Membership
+import com.pitahmzalendo.kejafy.feature.profile.domain.UserProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,12 +17,14 @@ import retrofit2.HttpException
 data class ProfileUiState(
     val isSignedIn: Boolean = false,
     val isLoading: Boolean = false,
-    val user: AuthUser? = null,
+    val user: UserProfile? = null,
+    val membership: Membership? = null,
     val message: String? = null
 )
 
 class ProfileViewModel(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val accountRepository: AccountRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
@@ -34,8 +38,11 @@ class ProfileViewModel(
         }
         _uiState.update { it.copy(isSignedIn = true, isLoading = it.user == null) }
         viewModelScope.launch {
-            authRepository.getAuthenticatedUser()
-                .onSuccess { user -> _uiState.update { it.copy(isLoading = false, user = user) } }
+            accountRepository.getProfile()
+                .onSuccess { user ->
+                    _uiState.update { it.copy(isLoading = false, user = user) }
+                    accountRepository.getMembership().onSuccess { m -> _uiState.update { it.copy(membership = m) } }
+                }
                 .onFailure { error ->
                     if (error is HttpException && error.code() == 401) {
                         // The server session expired (e.g. after a backend restart).

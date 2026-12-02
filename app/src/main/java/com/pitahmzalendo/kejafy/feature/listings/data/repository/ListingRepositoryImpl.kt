@@ -6,6 +6,11 @@ import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingComment
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingFilters
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PagedResult
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyListing
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ReportReason
+import com.pitahmzalendo.kejafy.feature.listings.data.remote.CreateCommentDto
+import com.pitahmzalendo.kejafy.feature.listings.data.remote.CreateReportDto
+import retrofit2.HttpException
+import retrofit2.Response
 import com.pitahmzalendo.kejafy.feature.listings.domain.repository.ListingRepository
 
 class ListingRepositoryImpl(
@@ -38,11 +43,12 @@ class ListingRepositoryImpl(
                 maxPrice = filters.maxPrice,
                 minBedrooms = filters.bedrooms,
                 minBathrooms = filters.bathrooms,
-                neighbourhood = location?.query,
+                neighbourhood = filters.neighbourhood?.takeIf { it.isNotBlank() } ?: location?.query,
                 latitude = location?.latitude,
                 longitude = location?.longitude,
                 // radiusKm is rejected unless lat and lng are both sent.
                 radiusKm = location?.radiusKm,
+                sort = filters.sort.name,
                 page = cursor?.toIntOrNull()
             ).toDomain { it.toDomain() }
         }
@@ -52,5 +58,21 @@ class ListingRepositoryImpl(
         return runCatching {
             api.getComments(listingId).items.filterNot { it.deleted }.map { it.toDomain() }
         }
+    }
+
+    override suspend fun setLiked(listingId: Long, liked: Boolean): Result<Unit> = runCatching {
+        (if (liked) api.like(listingId) else api.unlike(listingId)).orThrow()
+    }
+
+    override suspend fun postComment(listingId: Long, body: String, parentId: Long?): Result<ListingComment> = runCatching {
+        api.postComment(listingId, CreateCommentDto(body.trim(), parentId)).toDomain()
+    }
+
+    override suspend fun reportListing(listingId: Long, reason: ReportReason, details: String?): Result<Unit> = runCatching {
+        api.reportListing(listingId, CreateReportDto(reason.name, details?.trim()?.ifBlank { null })).orThrow()
+    }
+
+    private fun Response<Unit>.orThrow() {
+        if (!isSuccessful) throw HttpException(this)
     }
 }

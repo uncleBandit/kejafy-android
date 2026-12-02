@@ -9,13 +9,24 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object KejafyNetworkClient {
-    private const val BASE_URL = "https://kejafy.unclecanvas.com/"
+    const val BASE_URL = "https://kejafy.unclecanvas.com/"
 
     lateinit var cookieJar: SessionCookieJar
         private set
 
     lateinit var retrofit: Retrofit
         private set
+
+    /** The signed-in client (session cookie), e.g. for images only admins may load. */
+    lateinit var okHttpClient: OkHttpClient
+        private set
+
+    /**
+     * Called (on a network thread) when the server answers 401. The app
+     * decides whether that means a signed-in session has expired.
+     */
+    @Volatile
+    var onUnauthorized: (() -> Unit)? = null
 
     /** Call once from the Activity/Application before creating services. */
     fun init(context: Context) {
@@ -30,8 +41,15 @@ object KejafyNetworkClient {
             redactHeader("Set-Cookie")
         }
 
-        val okHttpClient = OkHttpClient.Builder()
+        okHttpClient = OkHttpClient.Builder()
             .cookieJar(cookieJar)
+            .addInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                if (response.code == 401 && !chain.request().url.encodedPath.startsWith("/api/v1/auth/")) {
+                    onUnauthorized?.invoke()
+                }
+                response
+            }
             .addInterceptor(loggingInterceptor)
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
