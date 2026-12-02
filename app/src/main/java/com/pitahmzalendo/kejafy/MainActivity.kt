@@ -15,6 +15,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.pitahmzalendo.kejafy.feature.profile.presentation.ProfileViewModel
+import com.pitahmzalendo.kejafy.core.location.AndroidLocationTracker
+import com.pitahmzalendo.kejafy.feature.agent.data.MediaTools
+import com.pitahmzalendo.kejafy.feature.agent.data.MediaUploader
+import com.pitahmzalendo.kejafy.feature.agent.data.remote.AgentApi
+import com.pitahmzalendo.kejafy.feature.agent.data.repository.AgentRepositoryImpl
+import com.pitahmzalendo.kejafy.feature.agent.presentation.AgentHubViewModel
+import com.pitahmzalendo.kejafy.feature.agent.presentation.ListingEditorViewModel
 import com.pitahmzalendo.kejafy.navigation.BottomBarSpace
 import com.pitahmzalendo.kejafy.navigation.KejafyBottomBar
 import com.pitahmzalendo.kejafy.navigation.LocalBottomBarInset
@@ -105,6 +112,10 @@ class MainActivity : ComponentActivity() {
         )
         val googleCredentialClient = GoogleCredentialClient(BuildConfig.GOOGLE_SERVER_CLIENT_ID)
         val signInWithGoogleUseCase = SignInWithGoogleUseCase(authRepo)
+
+        val mediaTools = MediaTools(applicationContext)
+        val agentApi = KejafyNetworkClient.createService<AgentApi>()
+        val agentRepo = AgentRepositoryImpl(agentApi, MediaUploader(agentApi, contentResolver))
 
         val chatApi = KejafyNetworkClient.createService<ChatApi>()
         val chatRepo = ChatRepositoryImpl(chatApi)
@@ -203,6 +214,22 @@ class MainActivity : ComponentActivity() {
                         }
                     )
 
+                    val agentHubViewModel: AgentHubViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return AgentHubViewModel(authRepo, agentRepo, mediaTools) as T
+                            }
+                        }
+                    )
+
+                    val listingEditorViewModel: ListingEditorViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return ListingEditorViewModel(agentRepo, mediaTools, AndroidLocationTracker(applicationContext)) as T
+                            }
+                        }
+                    )
+
                     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
                         ?: startDestination
                     // Sign-in, onboarding, the video feed and listing details draw edge to edge
@@ -223,6 +250,14 @@ class MainActivity : ComponentActivity() {
                                 favoritesViewModel = favoritesViewModel,
                                 chatViewModel = chatViewModel,
                                 profileViewModel = profileViewModel,
+                                agentHubViewModel = agentHubViewModel,
+                                listingEditorViewModel = listingEditorViewModel,
+                                signOut = {
+                                    profileViewModel.signOut {
+                                        signInViewModel.signedOut()
+                                        reelFeedViewModel.loadFeed()
+                                    }
+                                },
                                 startDestination = startDestination,
                                 isOnboardingCompleted = isOnboardingCompleted == true,
                                 isSignedIn = authRepo::isSignedIn,

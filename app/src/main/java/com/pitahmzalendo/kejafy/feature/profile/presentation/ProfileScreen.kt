@@ -60,6 +60,7 @@ fun ProfileScreen(
     state: ProfileUiState,
     onSignInClick: () -> Unit,
     onSignOutClick: () -> Unit,
+    onAgentClick: () -> Unit,
     onComingSoon: (String) -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier
@@ -107,9 +108,13 @@ fun ProfileScreen(
                 MenuRow(Icons.Rounded.Tune, "Home preferences", "Area, type and budget") {
                     onComingSoon("Editing preferences is coming soon.")
                 }
-                MenuRow(Icons.Rounded.Storefront, "List your property", "Become a verified agent") {
-                    onComingSoon("Agent sign-up in the app is coming soon.")
-                }
+                val isAgent = state.user?.role == UserRole.AGENT || state.user?.role == UserRole.ADMIN
+                MenuRow(
+                    Icons.Rounded.Storefront,
+                    if (isAgent) "Agent dashboard" else "List your property",
+                    if (isAgent) "Your listings, videos and reviews" else "Become a verified agent",
+                    onClick = onAgentClick
+                )
             }
 
             Spacer(Modifier.height(20.dp))
