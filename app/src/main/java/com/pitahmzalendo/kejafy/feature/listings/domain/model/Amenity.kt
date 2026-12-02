@@ -18,5 +18,6 @@ data class Amenity(
     val id: Long,
     val name: String,
     val category: AmenityCategory,
-    val distanceMeters: Int? = null
+    val distanceMeters: Int? = null,
+    val walkingMinutes: Int? = null
 )

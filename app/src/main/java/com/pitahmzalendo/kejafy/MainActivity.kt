@@ -5,18 +5,38 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.pitahmzalendo.kejafy.feature.profile.presentation.ProfileViewModel
+import com.pitahmzalendo.kejafy.navigation.BottomBarSpace
+import com.pitahmzalendo.kejafy.navigation.KejafyBottomBar
+import com.pitahmzalendo.kejafy.navigation.LocalBottomBarInset
+import com.pitahmzalendo.kejafy.navigation.TopLevelTab
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.pitahmzalendo.kejafy.feature.auth.data.OnboardingPreferences
 import com.pitahmzalendo.kejafy.feature.auth.data.OnboardingPreferencesRepositoryImpl
 import com.pitahmzalendo.kejafy.feature.auth.domain.usecase.CompleteOnboardingUseCase
 import com.pitahmzalendo.kejafy.feature.auth.domain.usecase.GetOnboardingStatusUseCase
 import com.pitahmzalendo.kejafy.feature.auth.presentation.OnboardingViewModel
+import com.pitahmzalendo.kejafy.feature.auth.presentation.SignInViewModel
+import com.pitahmzalendo.kejafy.feature.auth.data.GoogleCredentialClient
+import com.pitahmzalendo.kejafy.feature.auth.data.remote.AuthApi
+import com.pitahmzalendo.kejafy.feature.auth.data.repository.AuthRepositoryImpl
+import com.pitahmzalendo.kejafy.feature.auth.domain.usecase.SignInWithGoogleUseCase
 import com.pitahmzalendo.kejafy.feature.reels.presentation.ReelFeedViewModel
 import com.pitahmzalendo.kejafy.feature.listings.presentation.details.PropertyDetailsViewModel
 import com.pitahmzalendo.kejafy.core.network.KejafyNetworkClient
@@ -39,6 +59,8 @@ import com.pitahmzalendo.kejafy.feature.messaging.data.repository.ChatRepository
 import com.pitahmzalendo.kejafy.feature.messaging.domain.usecase.GetConversationsUseCase
 import com.pitahmzalendo.kejafy.feature.messaging.domain.usecase.GetMessagesUseCase
 import com.pitahmzalendo.kejafy.feature.messaging.domain.usecase.SendMessageUseCase
+import com.pitahmzalendo.kejafy.feature.messaging.domain.usecase.StartConversationUseCase
+import com.pitahmzalendo.kejafy.feature.listings.domain.usecase.GetListingCommentsUseCase
 import com.pitahmzalendo.kejafy.feature.messaging.presentation.ChatViewModel
 import com.pitahmzalendo.kejafy.core.database.AppDatabase
 import androidx.room.Room
@@ -53,6 +75,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         
         // Manual DI for now
+        KejafyNetworkClient.init(applicationContext)
+
         val onboardingPrefs = OnboardingPreferences(applicationContext)
         val onboardingRepo = OnboardingPreferencesRepositoryImpl(onboardingPrefs)
         val getOnboardingStatusUseCase = GetOnboardingStatusUseCase(onboardingRepo)
@@ -74,11 +98,21 @@ class MainActivity : ComponentActivity() {
         val getFavoritesUseCase = GetFavoritesUseCase(favoriteRepo)
         val toggleFavoriteUseCase = ToggleFavoriteUseCase(favoriteRepo)
 
+        val authRepo = AuthRepositoryImpl(
+            KejafyNetworkClient.createService<AuthApi>(),
+            KejafyNetworkClient.cookieJar,
+            applicationContext.getSharedPreferences("kejafy_auth", MODE_PRIVATE)
+        )
+        val googleCredentialClient = GoogleCredentialClient(BuildConfig.GOOGLE_SERVER_CLIENT_ID)
+        val signInWithGoogleUseCase = SignInWithGoogleUseCase(authRepo)
+
         val chatApi = KejafyNetworkClient.createService<ChatApi>()
         val chatRepo = ChatRepositoryImpl(chatApi)
         val getConversationsUseCase = GetConversationsUseCase(chatRepo)
         val getMessagesUseCase = GetMessagesUseCase(chatRepo)
         val sendMessageUseCase = SendMessageUseCase(chatRepo)
+        val startConversationUseCase = StartConversationUseCase(chatRepo)
+        val getListingCommentsUseCase = GetListingCommentsUseCase(listingRepo)
 
         enableEdgeToEdge()
         setContent {
@@ -87,7 +121,15 @@ class MainActivity : ComponentActivity() {
                 val isOnboardingCompleted by getOnboardingStatusUseCase().collectAsState(initial = null)
 
                 if (isOnboardingCompleted != null) {
-                    val startDestination = if (isOnboardingCompleted == true) Screen.ReelFeed.route else Screen.Onboarding.route
+                    val startDestination = remember {
+                        // New users sign in (or pick guest) first, then set preferences.
+                        // After that, guests and signed-in users both go to the feed.
+                        when {
+                            isOnboardingCompleted == true -> Screen.ReelFeed.route
+                            authRepo.isSignedIn() -> Screen.Onboarding.route
+                            else -> Screen.Auth.route
+                        }
+                    }
                     
                     val onboardingViewModel: OnboardingViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
@@ -97,6 +139,14 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                     
+                    val signInViewModel: SignInViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return SignInViewModel(googleCredentialClient, signInWithGoogleUseCase) as T
+                            }
+                        }
+                    )
+
                     val reelFeedViewModel: ReelFeedViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -108,7 +158,7 @@ class MainActivity : ComponentActivity() {
                     val propertyDetailsViewModel: PropertyDetailsViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return PropertyDetailsViewModel(getListingUseCase) as T
+                                return PropertyDetailsViewModel(getListingUseCase, getListingCommentsUseCase, startConversationUseCase) as T
                             }
                         }
                     )
@@ -145,19 +195,58 @@ class MainActivity : ComponentActivity() {
                         }
                     )
 
-                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                        KejafyNavHost(
-                            navController = navController,
-                            onboardingViewModel = onboardingViewModel,
-                            reelFeedViewModel = reelFeedViewModel,
-                            propertyDetailsViewModel = propertyDetailsViewModel,
-                            mapViewModel = mapViewModel,
-                            searchViewModel = searchViewModel,
-                            favoritesViewModel = favoritesViewModel,
-                            chatViewModel = chatViewModel,
-                            startDestination = startDestination,
-                            modifier = Modifier.padding(innerPadding)
-                        )
+                    val profileViewModel: ProfileViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return ProfileViewModel(authRepo) as T
+                            }
+                        }
+                    )
+
+                    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+                        ?: startDestination
+                    // Sign-in, onboarding, the video feed and listing details draw edge to edge
+                    // (behind the system bars) and handle insets themselves.
+                    val edgeToEdge = currentRoute in setOf(Screen.Auth.route, Screen.Onboarding.route, Screen.ReelFeed.route, Screen.PropertyDetails.route)
+                    val currentTab = TopLevelTab.fromRoute(currentRoute)
+
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        CompositionLocalProvider(LocalBottomBarInset provides if (currentTab != null) BottomBarSpace else 0.dp) {
+                            KejafyNavHost(
+                                navController = navController,
+                                onboardingViewModel = onboardingViewModel,
+                                signInViewModel = signInViewModel,
+                                reelFeedViewModel = reelFeedViewModel,
+                                propertyDetailsViewModel = propertyDetailsViewModel,
+                                mapViewModel = mapViewModel,
+                                searchViewModel = searchViewModel,
+                                favoritesViewModel = favoritesViewModel,
+                                chatViewModel = chatViewModel,
+                                profileViewModel = profileViewModel,
+                                startDestination = startDestination,
+                                isOnboardingCompleted = isOnboardingCompleted == true,
+                                isSignedIn = authRepo::isSignedIn,
+                                modifier = if (edgeToEdge) Modifier else Modifier
+                                    .windowInsetsPadding(WindowInsets.systemBars)
+                                    .padding(bottom = if (currentTab != null) BottomBarSpace else 0.dp)
+                            )
+                        }
+
+                        if (currentTab != null) {
+                            KejafyBottomBar(
+                                selected = currentTab,
+                                dark = currentTab == TopLevelTab.ForYou,
+                                onSelect = { tab ->
+                                    navController.navigate(tab.route) {
+                                        // One copy of each tab, remembering where you were in it.
+                                        popUpTo(Screen.ReelFeed.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
+                        }
                     }
                 }
             }

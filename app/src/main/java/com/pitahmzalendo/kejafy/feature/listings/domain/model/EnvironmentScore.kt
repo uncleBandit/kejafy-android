@@ -18,5 +18,8 @@ data class EnvironmentScore(
     val noise: FactorScore? = null,
     val floodRisk: FactorScore? = null,
     val security: FactorScore? = null,
-    val utilities: FactorScore? = null
+    /** Water supply reliability. */
+    val utilities: FactorScore? = null,
+    val roadAccess: FactorScore? = null,
+    val power: FactorScore? = null
 )

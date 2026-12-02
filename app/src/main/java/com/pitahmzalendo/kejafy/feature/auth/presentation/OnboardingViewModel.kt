@@ -17,7 +17,12 @@ class OnboardingViewModel(
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
     fun selectIntent(intent: UserIntent) {
-        _uiState.update { it.copy(selectedIntent = intent, currentStep = OnboardingStep.PREFERRED_AREA) }
+        _uiState.update {
+            // Rent (monthly) and buy prices use different scales, so a range
+            // picked for one makes no sense for the other.
+            if (it.selectedIntent == intent) it
+            else it.copy(selectedIntent = intent, minPrice = "", maxPrice = "")
+        }
     }
 
     fun updatePreferredArea(area: String) {
@@ -38,13 +43,11 @@ class OnboardingViewModel(
 
     fun onNextClick() {
         val nextStep = when (_uiState.value.currentStep) {
-            OnboardingStep.WELCOME -> OnboardingStep.INTENT_SELECTION
             OnboardingStep.INTENT_SELECTION -> OnboardingStep.PREFERRED_AREA
             OnboardingStep.PREFERRED_AREA -> OnboardingStep.PROPERTY_TYPE
             OnboardingStep.PROPERTY_TYPE -> OnboardingStep.PRICE_RANGE
             OnboardingStep.PRICE_RANGE -> OnboardingStep.NOTIFICATIONS
-            OnboardingStep.NOTIFICATIONS -> OnboardingStep.ACCOUNT_CREATION
-            OnboardingStep.ACCOUNT_CREATION -> {
+            OnboardingStep.NOTIFICATIONS -> {
                 completeOnboarding()
                 return
             }
@@ -54,13 +57,11 @@ class OnboardingViewModel(
 
     fun onBackClick() {
         val prevStep = when (_uiState.value.currentStep) {
-            OnboardingStep.WELCOME -> OnboardingStep.WELCOME
-            OnboardingStep.INTENT_SELECTION -> OnboardingStep.WELCOME
+            OnboardingStep.INTENT_SELECTION -> OnboardingStep.INTENT_SELECTION
             OnboardingStep.PREFERRED_AREA -> OnboardingStep.INTENT_SELECTION
             OnboardingStep.PROPERTY_TYPE -> OnboardingStep.PREFERRED_AREA
             OnboardingStep.PRICE_RANGE -> OnboardingStep.PROPERTY_TYPE
             OnboardingStep.NOTIFICATIONS -> OnboardingStep.PRICE_RANGE
-            OnboardingStep.ACCOUNT_CREATION -> OnboardingStep.NOTIFICATIONS
         }
         _uiState.update { it.copy(currentStep = prevStep) }
     }

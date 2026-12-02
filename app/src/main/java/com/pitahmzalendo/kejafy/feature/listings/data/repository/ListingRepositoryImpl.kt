@@ -2,7 +2,7 @@ package com.pitahmzalendo.kejafy.feature.listings.data.repository
 
 import com.pitahmzalendo.kejafy.feature.listings.data.mapper.toDomain
 import com.pitahmzalendo.kejafy.feature.listings.data.remote.ListingApi
-import com.pitahmzalendo.kejafy.feature.listings.data.remote.dto.ListingFeedItemDto
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingComment
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingFilters
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PagedResult
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyListing
@@ -20,7 +20,7 @@ class ListingRepositoryImpl(
 
     override suspend fun getRecommendedListings(cursor: String?): Result<PagedResult<PropertyListing>> {
         return runCatching {
-            api.getRecommendedListings(cursor).toDomain { it.toDomain() }
+            api.getFeed(page = cursor?.toIntOrNull()).toDomain { it.toDomain() }
         }
     }
 
@@ -29,18 +29,28 @@ class ListingRepositoryImpl(
         cursor: String?
     ): Result<PagedResult<PropertyListing>> {
         return runCatching {
+            val location = filters.location
             api.searchListings(
                 purpose = filters.listingType?.let { "FOR_$it" },
-                propertyTypes = filters.propertyTypes.map { it.name },
+                // The backend filters on a single property type.
+                propertyType = filters.propertyTypes.singleOrNull()?.name,
                 minPrice = filters.minPrice,
                 maxPrice = filters.maxPrice,
-                bedrooms = filters.bedrooms,
-                bathrooms = filters.bathrooms,
-                latitude = filters.location?.latitude,
-                longitude = filters.location?.longitude,
-                radiusKm = filters.location?.radiusKm,
-                cursor = cursor
+                minBedrooms = filters.bedrooms,
+                minBathrooms = filters.bathrooms,
+                neighbourhood = location?.query,
+                latitude = location?.latitude,
+                longitude = location?.longitude,
+                // radiusKm is rejected unless lat and lng are both sent.
+                radiusKm = location?.radiusKm,
+                page = cursor?.toIntOrNull()
             ).toDomain { it.toDomain() }
+        }
+    }
+
+    override suspend fun getComments(listingId: Long): Result<List<ListingComment>> {
+        return runCatching {
+            api.getComments(listingId).items.filterNot { it.deleted }.map { it.toDomain() }
         }
     }
 }

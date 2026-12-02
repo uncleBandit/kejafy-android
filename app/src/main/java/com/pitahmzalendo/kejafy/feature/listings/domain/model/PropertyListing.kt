@@ -14,5 +14,9 @@ data class PropertyListing(
     val media: List<PropertyMedia>,
     val environmentScore: EnvironmentScore?,
     val agent: AgentSummary?,
-    val isLocked: Boolean = false
+    /** Guests and non-subscribers: title, price, type and location are withheld by the backend. */
+    val isLocked: Boolean = false,
+    val likeCount: Long = 0,
+    val commentCount: Long = 0,
+    val likedByMe: Boolean = false
 )

@@ -2,17 +2,15 @@ package com.pitahmzalendo.kejafy.feature.auth.presentation
 
 enum class UserIntent { RENT, BUY, INVEST }
 enum class OnboardingStep {
-    WELCOME,
     INTENT_SELECTION,
     PREFERRED_AREA,
     PROPERTY_TYPE,
     PRICE_RANGE,
-    NOTIFICATIONS,
-    ACCOUNT_CREATION
+    NOTIFICATIONS
 }
 
 data class OnboardingUiState(
-    val currentStep: OnboardingStep = OnboardingStep.WELCOME,
+    val currentStep: OnboardingStep = OnboardingStep.INTENT_SELECTION,
     val selectedIntent: UserIntent? = null,
     val preferredArea: String = "",
     val propertyType: String = "",

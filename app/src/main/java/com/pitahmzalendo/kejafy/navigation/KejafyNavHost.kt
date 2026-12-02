@@ -1,14 +1,23 @@
 package com.pitahmzalendo.kejafy.navigation
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.pitahmzalendo.kejafy.feature.auth.presentation.OnboardingScreen
 import com.pitahmzalendo.kejafy.feature.auth.presentation.OnboardingViewModel
+import com.pitahmzalendo.kejafy.feature.auth.presentation.SignInScreen
+import com.pitahmzalendo.kejafy.feature.auth.presentation.SignInViewModel
+import com.pitahmzalendo.kejafy.feature.profile.presentation.ProfileScreen
+import com.pitahmzalendo.kejafy.feature.profile.presentation.ProfileViewModel
+import com.pitahmzalendo.kejafy.ui.components.SignInRequired
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChatBubble
 import com.pitahmzalendo.kejafy.feature.reels.presentation.ReelFeedScreen
 import com.pitahmzalendo.kejafy.feature.reels.presentation.ReelFeedViewModel
 import com.pitahmzalendo.kejafy.feature.listings.presentation.details.PropertyDetailsScreen
@@ -32,13 +41,17 @@ import androidx.compose.material3.Text
 fun KejafyNavHost(
     navController: NavHostController,
     onboardingViewModel: OnboardingViewModel,
+    signInViewModel: SignInViewModel,
     reelFeedViewModel: ReelFeedViewModel,
     propertyDetailsViewModel: PropertyDetailsViewModel,
     mapViewModel: MapViewModel,
     searchViewModel: SearchViewModel,
     favoritesViewModel: FavoritesViewModel,
     chatViewModel: ChatViewModel,
+    profileViewModel: ProfileViewModel,
     startDestination: String,
+    isOnboardingCompleted: Boolean,
+    isSignedIn: () -> Boolean,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -46,43 +59,83 @@ fun KejafyNavHost(
         startDestination = startDestination,
         modifier = modifier
     ) {
-        composable(Screen.Onboarding.route) {
-            val state by onboardingViewModel.uiState.collectAsState()
-            
-            if (state.isCompleted) {
-                navController.navigate(Screen.ReelFeed.route) {
-                    popUpTo(Screen.Onboarding.route) { inclusive = true }
+        composable(Screen.Auth.route) {
+            val state by signInViewModel.uiState.collectAsState()
+            val activity = LocalActivity.current
+            // Signed in or guest, new users pick their preferences next.
+            val continueToApp: () -> Unit = {
+                if (navController.previousBackStackEntry != null) {
+                    // Opened from inside the app (e.g. "Sign in" on a locked card): go back there.
+                    navController.popBackStack()
+                } else {
+                    val next = if (isOnboardingCompleted) Screen.ReelFeed.route else Screen.Onboarding.route
+                    navController.navigate(next) {
+                        popUpTo(Screen.Auth.route) { inclusive = true }
+                    }
                 }
             }
-            
+
+            LaunchedEffect(state.isSignedIn) {
+                if (state.isSignedIn) continueToApp()
+            }
+
+            SignInScreen(
+                state = state,
+                onGoogleSignInClick = { activity?.let(signInViewModel::signInWithGoogle) },
+                onGuestContinueClick = continueToApp
+            )
+        }
+
+        composable(Screen.Onboarding.route) {
+            val state by onboardingViewModel.uiState.collectAsState()
+
+            LaunchedEffect(state.isCompleted) {
+                if (state.isCompleted) {
+                    navController.navigate(Screen.ReelFeed.route) {
+                        popUpTo(Screen.Onboarding.route) { inclusive = true }
+                    }
+                }
+            }
+
             OnboardingScreen(
                 state = state,
                 onNextClick = onboardingViewModel::onNextClick,
                 onBackClick = onboardingViewModel::onBackClick,
+                onSkipClick = onboardingViewModel::completeOnboarding,
                 onIntentSelect = onboardingViewModel::selectIntent,
                 onAreaChange = onboardingViewModel::updatePreferredArea,
                 onTypeChange = onboardingViewModel::updatePropertyType,
                 onPriceRangeChange = onboardingViewModel::updatePriceRange,
-                onNotificationsToggle = onboardingViewModel::setNotificationsEnabled,
-                onGuestContinueClick = {
-                    onboardingViewModel.completeOnboarding()
-                }
+                onNotificationsToggle = onboardingViewModel::setNotificationsEnabled
             )
-        }
-        
-        composable(Screen.Auth.route) {
-            Text("Authentication Screen Placeholder")
         }
 
         composable(Screen.ReelFeed.route) {
             val state by reelFeedViewModel.uiState.collectAsState()
+            val signInState by signInViewModel.uiState.collectAsState()
+
+            // Back from signing in: reload so the cards reflect the new account.
+            LaunchedEffect(signInState.isSignedIn) {
+                if (signInState.isSignedIn) reelFeedViewModel.loadFeed()
+            }
+
             ReelFeedScreen(
                 state = state,
+                isSignedIn = isSignedIn(),
+                onRetry = reelFeedViewModel::loadFeed,
+                onLoadMore = reelFeedViewModel::loadMore,
                 onLikeClick = { /* TODO */ },
                 onShareClick = { /* TODO */ },
                 onViewPropertyClick = { propertyId ->
                     navController.navigate(Screen.PropertyDetails.createRoute(propertyId))
-                }
+                },
+                onUnlockClick = { propertyId ->
+                    // Subscriptions aren't in the app yet, so signed-in users go to the details.
+                    if (isSignedIn()) navController.navigate(Screen.PropertyDetails.createRoute(propertyId))
+                    else navController.navigate(Screen.Auth.route)
+                },
+                onFilterChange = reelFeedViewModel::setFilter,
+                onMapClick = { navController.navigate(Screen.Map.route) }
             )
         }
 
@@ -119,6 +172,15 @@ fun KejafyNavHost(
         }
 
         composable(Screen.Conversations.route) {
+            if (!isSignedIn()) {
+                SignInRequired(
+                    icon = Icons.Rounded.ChatBubble,
+                    title = "Your chats live here",
+                    body = "Sign in to message agents about homes you like.",
+                    onSignInClick = { navController.navigate(Screen.Auth.route) }
+                )
+                return@composable
+            }
             val state by chatViewModel.listState.collectAsState()
             ConversationListScreen(
                 state = state,
@@ -157,19 +219,48 @@ fun KejafyNavHost(
         ) { backStackEntry ->
             val propertyId = backStackEntry.arguments?.getLong("propertyId") ?: 0L
             val state by propertyDetailsViewModel.uiState.collectAsState()
-            
+            val signInState by signInViewModel.uiState.collectAsState()
+
+            LaunchedEffect(propertyId) { propertyDetailsViewModel.loadListing(propertyId) }
+            // Back from signing in: reload, since comments (and maybe more) are now visible.
+            LaunchedEffect(signInState.isSignedIn) {
+                if (signInState.isSignedIn) propertyDetailsViewModel.loadListing(propertyId, force = true)
+            }
+            LaunchedEffect(Unit) {
+                propertyDetailsViewModel.openConversation.collect { conversationId ->
+                    navController.navigate(Screen.Chat.createRoute(conversationId))
+                }
+            }
+
             PropertyDetailsScreen(
                 state = state,
-                onBackClick = { navController.popBackStack() }
+                isSignedIn = isSignedIn(),
+                onBackClick = { navController.popBackStack() },
+                onSignInClick = { navController.navigate(Screen.Auth.route) },
+                onUnlockClick = { propertyDetailsViewModel.showMessage("Memberships are coming soon.") },
+                onChatClick = propertyDetailsViewModel::startChat,
+                onRetry = { propertyDetailsViewModel.loadListing(propertyId, force = true) },
+                onMessageShown = propertyDetailsViewModel::messageShown
             )
-            
-            // Trigger load if not already loaded or different ID
-            DisposableEffect(propertyId) {
-                propertyDetailsViewModel.loadListing(propertyId)
-                onDispose {}
-            }
         }
-        
+
+        composable(Screen.Profile.route) {
+            val state by profileViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { profileViewModel.refresh() }
+            ProfileScreen(
+                state = state,
+                onSignInClick = { navController.navigate(Screen.Auth.route) },
+                onSignOutClick = {
+                    profileViewModel.signOut {
+                        signInViewModel.signedOut()
+                        reelFeedViewModel.loadFeed()
+                    }
+                },
+                onComingSoon = profileViewModel::showMessage,
+                onMessageShown = profileViewModel::messageShown
+            )
+        }
+
         composable(Screen.Home.route) {
             Text("Home Screen Placeholder")
         }

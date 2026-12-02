@@ -1,7 +1,10 @@
 
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -18,6 +21,18 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // The backend's *web* OAuth client ID (GOOGLE_CLIENT_ID on the server).
+        // Google puts it in the ID token's audience, which the backend checks.
+        // Set kejafy.googleServerClientId in local.properties.
+        val localProperties = Properties().apply {
+            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+        }
+        buildConfigField(
+            "String",
+            "GOOGLE_SERVER_CLIENT_ID",
+            "\"${localProperties.getProperty("kejafy.googleServerClientId", "")}\""
+        )
     }
 
     buildTypes {
@@ -33,6 +48,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
 }
@@ -57,12 +73,22 @@ dependencies {
     // Local Database (Room)
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
     
+    // Google Sign-In (Credential Manager)
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services)
+    implementation(libs.googleid)
+
     // DataStore Preferences
     implementation(libs.datastore.preferences)
 
     // Navigation
     implementation(libs.navigation.compose)
+
+    // Images (video thumbnails, photos)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 
     // Media3
     implementation(libs.media3.exoplayer)

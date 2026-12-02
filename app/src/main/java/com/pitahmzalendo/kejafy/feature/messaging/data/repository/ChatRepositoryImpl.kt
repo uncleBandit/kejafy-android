@@ -9,7 +9,7 @@ import com.pitahmzalendo.kejafy.feature.messaging.domain.repository.ChatReposito
 class ChatRepositoryImpl(private val api: ChatApi) : ChatRepository {
 
     override suspend fun getConversations(): Result<List<Conversation>> = runCatching {
-        api.getConversations().data.map { dto ->
+        api.getConversations().items.map { dto ->
             Conversation(
                 id = dto.id,
                 otherParticipantName = dto.otherParticipantName,
@@ -22,7 +22,7 @@ class ChatRepositoryImpl(private val api: ChatApi) : ChatRepository {
     }
 
     override suspend fun getMessages(conversationId: Long): Result<List<Message>> = runCatching {
-        api.getMessages(conversationId).data.map { dto ->
+        api.getMessages(conversationId).items.map { dto ->
             Message(
                 id = dto.id,
                 senderName = dto.senderName,
