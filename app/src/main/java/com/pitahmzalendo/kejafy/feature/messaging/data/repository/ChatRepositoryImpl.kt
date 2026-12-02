@@ -16,7 +16,9 @@ class ChatRepositoryImpl(private val api: ChatApi) : ChatRepository {
                 otherParticipantAvatarUrl = dto.otherParticipantAvatarUrl,
                 lastMessage = null, // Backend doesn't return body in list
                 lastMessageAt = dto.lastMessageAt,
-                unreadCount = dto.unreadCount
+                unreadCount = dto.unreadCount,
+                listingId = dto.originListingId,
+                listingTitle = dto.originListingTitle
             )
         }
     }
@@ -52,7 +54,9 @@ class ChatRepositoryImpl(private val api: ChatApi) : ChatRepository {
             otherParticipantAvatarUrl = dto.otherParticipantAvatarUrl,
             lastMessage = null,
             lastMessageAt = dto.lastMessageAt,
-            unreadCount = dto.unreadCount
+            unreadCount = dto.unreadCount,
+            listingId = dto.originListingId,
+            listingTitle = dto.originListingTitle
         )
     }
 }

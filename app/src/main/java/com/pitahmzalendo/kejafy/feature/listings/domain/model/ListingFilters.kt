@@ -15,5 +15,15 @@ data class ListingFilters(
     val maxPrice: Long? = null,
     val bedrooms: Int? = null,
     val bathrooms: Int? = null,
-    val furnished: Boolean? = null
+    val furnished: Boolean? = null,
+    /** Matched against the area name the agent entered. */
+    val neighbourhood: String? = null,
+    val sort: ListingSort = ListingSort.NEWEST
 )
+
+enum class ListingSort(val label: String) {
+    NEWEST("Newest"),
+    PRICE_ASC("Price: low to high"),
+    PRICE_DESC("Price: high to low"),
+    DISTANCE("Nearest")
+}

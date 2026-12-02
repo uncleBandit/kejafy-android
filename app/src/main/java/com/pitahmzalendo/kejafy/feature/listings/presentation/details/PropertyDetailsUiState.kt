@@ -11,6 +11,11 @@ data class PropertyDetailsUiState(
     /** The backend refused the comments (not signed in); shown as a prompt, not an error. */
     val commentsNeedSignIn: Boolean = false,
     val isStartingChat: Boolean = false,
+    val isPostingComment: Boolean = false,
+    /** The question being answered, when replying. */
+    val replyingTo: ListingComment? = null,
+    /** Bumped after a successful post so the input clears. */
+    val postedCount: Int = 0,
     /** One-off message for a snackbar, cleared once shown. */
     val message: String? = null
 )

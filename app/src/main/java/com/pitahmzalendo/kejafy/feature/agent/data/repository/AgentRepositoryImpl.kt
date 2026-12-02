@@ -19,7 +19,7 @@ import com.pitahmzalendo.kejafy.feature.agent.domain.model.ListingStatus
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.NearbyPlaceType
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.UploadPurpose
 import com.pitahmzalendo.kejafy.feature.agent.domain.repository.AgentRepository
-import com.pitahmzalendo.kejafy.feature.listings.data.mapper.toDomain
+import com.pitahmzalendo.kejafy.feature.agent.data.toDomain
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingType
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.Money
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyType
@@ -95,31 +95,5 @@ class AgentRepositoryImpl(
         neighbourhood = neighbourhood.trim(),
         latitude = latitude,
         longitude = longitude
-    )
-
-    private fun AgentListingDto.toDomain() = AgentListing(
-        id = id,
-        title = title,
-        description = description.orEmpty(),
-        propertyType = PropertyType.entries.firstOrNull { it.name == propertyType },
-        listingType = if (purpose == "FOR_SALE") ListingType.SALE else ListingType.RENT,
-        price = Money(priceAmount, priceCurrency),
-        bedrooms = bedrooms,
-        bathrooms = bathrooms,
-        neighbourhood = neighbourhood.orEmpty(),
-        latitude = latitude,
-        longitude = longitude,
-        status = ListingStatus.entries.firstOrNull { it.name == status } ?: ListingStatus.DRAFT,
-        rejectionReason = rejectionReason,
-        verified = verified,
-        flaggedForReview = flaggedForReview,
-        viewCount = viewCount,
-        likeCount = likeCount,
-        commentCount = commentCount,
-        videos = videos.sortedBy { it.displayOrder }.map { it.toDomain() },
-        amenities = amenities.map { it.toDomain() },
-        environment = environmentProfile?.let {
-            EnvironmentRatings(it.noiseLevel, it.floodRiskLevel, it.roadAccessQuality, it.securityLevel, it.waterReliability, it.powerReliability)
-        } ?: EnvironmentRatings()
     )
 }

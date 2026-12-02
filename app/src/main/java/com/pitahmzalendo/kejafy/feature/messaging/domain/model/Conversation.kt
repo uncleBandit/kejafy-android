@@ -6,5 +6,7 @@ data class Conversation(
     val otherParticipantAvatarUrl: String?,
     val lastMessage: String?,
     val lastMessageAt: String?,
-    val unreadCount: Long
+    val unreadCount: Long,
+    val listingId: Long? = null,
+    val listingTitle: String? = null
 )

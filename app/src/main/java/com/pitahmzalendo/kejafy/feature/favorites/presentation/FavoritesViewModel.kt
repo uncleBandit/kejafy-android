@@ -2,38 +2,31 @@ package com.pitahmzalendo.kejafy.feature.favorites.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pitahmzalendo.kejafy.feature.favorites.domain.usecase.GetFavoritesUseCase
-import com.pitahmzalendo.kejafy.feature.favorites.domain.usecase.ToggleFavoriteUseCase
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.pitahmzalendo.kejafy.feature.favorites.domain.repository.FavoriteRepository
+import com.pitahmzalendo.kejafy.feature.favorites.domain.repository.SavedListing
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class FavoritesViewModel(
-    private val getFavoritesUseCase: GetFavoritesUseCase,
-    private val toggleFavoriteUseCase: ToggleFavoriteUseCase
-) : ViewModel() {
+class FavoritesViewModel(private val repository: FavoriteRepository) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(FavoritesUiState())
-    val uiState: StateFlow<FavoritesUiState> = _uiState.asStateFlow()
+    val uiState: StateFlow<FavoritesUiState> = repository.saved
+        .map { FavoritesUiState(isLoading = false, saved = it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FavoritesUiState())
 
-    init {
-        loadFavorites()
-    }
+    val savedIds: StateFlow<Set<Long>> = repository.savedIds
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    private fun loadFavorites() {
+    /** Save, or un-save if already saved. */
+    fun toggle(listing: SavedListing) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            getFavoritesUseCase().collect { favorites ->
-                _uiState.update { it.copy(favorites = favorites, isLoading = false) }
-            }
+            if (listing.listingId in savedIds.value) repository.remove(listing.listingId) else repository.save(listing)
         }
     }
 
-    fun onToggleFavorite(listingId: Long) {
-        viewModelScope.launch {
-            toggleFavoriteUseCase(listingId)
-        }
+    fun remove(listingId: Long) {
+        viewModelScope.launch { repository.remove(listingId) }
     }
 }

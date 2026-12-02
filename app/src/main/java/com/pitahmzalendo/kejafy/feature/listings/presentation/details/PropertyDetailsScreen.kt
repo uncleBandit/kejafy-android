@@ -37,6 +37,16 @@ import androidx.compose.material.icons.rounded.Bed
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TextButton
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingComment
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ReportReason
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Place
@@ -102,6 +112,12 @@ fun PropertyDetailsScreen(
     onChatClick: () -> Unit,
     onRetry: () -> Unit,
     onMessageShown: () -> Unit,
+    isSaved: Boolean,
+    onSaveClick: () -> Unit,
+    onLikeClick: () -> Unit,
+    onReport: (ReportReason, String?) -> Unit,
+    onPostComment: (String) -> Unit,
+    onReplyTo: (ListingComment?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -126,7 +142,13 @@ fun PropertyDetailsScreen(
                 onBackClick = onBackClick,
                 onSignInClick = onSignInClick,
                 onUnlockClick = onUnlockClick,
-                onChatClick = onChatClick
+                onChatClick = onChatClick,
+                isSaved = isSaved,
+                onSaveClick = onSaveClick,
+                onLikeClick = onLikeClick,
+                onReport = onReport,
+                onPostComment = onPostComment,
+                onReplyTo = onReplyTo
             )
             state.isLoading -> {
                 LightSystemBarIcons()
@@ -164,9 +186,16 @@ private fun Details(
     onBackClick: () -> Unit,
     onSignInClick: () -> Unit,
     onUnlockClick: () -> Unit,
-    onChatClick: () -> Unit
+    onChatClick: () -> Unit,
+    isSaved: Boolean,
+    onSaveClick: () -> Unit,
+    onLikeClick: () -> Unit,
+    onReport: (ReportReason, String?) -> Unit,
+    onPostComment: (String) -> Unit,
+    onReplyTo: (ListingComment?) -> Unit
 ) {
     val context = LocalContext.current
+    var reporting by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val headerPx = with(LocalDensity.current) { (HeaderHeight - 96.dp).toPx() }
     val collapsed = scroll.value > headerPx
@@ -235,8 +264,26 @@ private fun Details(
                     comments = state.comments,
                     totalCount = listing.commentCount,
                     needsSignIn = state.commentsNeedSignIn,
+                    isSignedIn = isSignedIn,
+                    replyingTo = state.replyingTo,
+                    isPosting = state.isPostingComment,
+                    postedCount = state.postedCount,
+                    onPost = onPostComment,
+                    onReplyTo = onReplyTo,
                     onSignInClick = onSignInClick
                 )
+                Spacer(Modifier.height(20.dp))
+                Row(
+                    Modifier
+                        .clip(CircleShape)
+                        .clickable { if (isSignedIn) reporting = true else onSignInClick() }
+                        .padding(vertical = 6.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Flag, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Report this listing", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 // Room for the bottom bar.
                 Spacer(Modifier.height(140.dp))
             }
@@ -246,8 +293,19 @@ private fun Details(
             title = if (collapsed) (if (listing.isLocked) "Members-only listing" else listing.title) else null,
             solid = collapsed,
             onBackClick = onBackClick,
-            onShareClick = share
+            onShareClick = share,
+            liked = listing.likedByMe,
+            onLikeClick = onLikeClick,
+            saved = isSaved,
+            onSaveClick = onSaveClick
         )
+
+        if (reporting) {
+            ReportDialog(onDismiss = { reporting = false }) { reason, details ->
+                reporting = false
+                onReport(reason, details)
+            }
+        }
 
         BottomBar(
             listing = listing,
@@ -310,7 +368,16 @@ private fun MediaHeader(videos: List<PropertyMedia.Video>) {
 }
 
 @Composable
-private fun TopBar(title: String?, solid: Boolean, onBackClick: () -> Unit, onShareClick: (() -> Unit)?) {
+private fun TopBar(
+    title: String?,
+    solid: Boolean,
+    onBackClick: () -> Unit,
+    onShareClick: (() -> Unit)?,
+    liked: Boolean = false,
+    onLikeClick: (() -> Unit)? = null,
+    saved: Boolean = false,
+    onSaveClick: (() -> Unit)? = null
+) {
     val background by animateColorAsState(
         if (solid) MaterialTheme.colorScheme.background else Color.Transparent, label = "topBar"
     )
@@ -333,12 +400,32 @@ private fun TopBar(title: String?, solid: Boolean, onBackClick: () -> Unit, onSh
                 .weight(1f)
                 .padding(horizontal = 12.dp)
         )
-        if (onShareClick != null) RoundIconButton(Icons.Rounded.Share, "Share", solid, onShareClick)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onLikeClick != null) {
+                RoundIconButton(
+                    if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    if (liked) "Unlike" else "Like",
+                    solid,
+                    onLikeClick,
+                    tint = if (liked) Color(0xFFFF4D5E) else null
+                )
+            }
+            if (onSaveClick != null) {
+                RoundIconButton(
+                    if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    if (saved) "Remove from saved" else "Save",
+                    solid,
+                    onSaveClick,
+                    tint = if (saved) KejaAmber else null
+                )
+            }
+            if (onShareClick != null) RoundIconButton(Icons.Rounded.Share, "Share", solid, onShareClick)
+        }
     }
 }
 
 @Composable
-private fun RoundIconButton(icon: ImageVector, description: String, solid: Boolean, onClick: () -> Unit) {
+private fun RoundIconButton(icon: ImageVector, description: String, solid: Boolean, onClick: () -> Unit, tint: Color? = null) {
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -351,7 +438,7 @@ private fun RoundIconButton(icon: ImageVector, description: String, solid: Boole
         Icon(
             icon,
             contentDescription = description,
-            tint = if (solid) MaterialTheme.colorScheme.onSurface else Color.White,
+            tint = tint ?: if (solid) MaterialTheme.colorScheme.onSurface else Color.White,
             modifier = Modifier.size(20.dp)
         )
     }
@@ -656,4 +743,48 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
             Text("Try again", fontWeight = FontWeight.Bold)
         }
     }
+}
+
+@Composable
+private fun ReportDialog(onDismiss: () -> Unit, onSubmit: (ReportReason, String?) -> Unit) {
+    var reason by remember { mutableStateOf<ReportReason?>(null) }
+    var details by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Report this listing") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    "Reports are private. Never pay anyone before viewing a home in person.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                ReportReason.entries.filter { it != ReportReason.IMPERSONATING_AGENT }.forEach { option ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { reason = option }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = reason == option, onClick = { reason = option })
+                        Text(option.label, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                OutlinedTextField(
+                    value = details,
+                    onValueChange = { details = it.take(1000) },
+                    label = { Text("What happened? (optional)") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { reason?.let { onSubmit(it, details) } }, enabled = reason != null) { Text("Send report") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
