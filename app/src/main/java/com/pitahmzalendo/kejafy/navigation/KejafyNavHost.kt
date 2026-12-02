@@ -14,6 +14,10 @@ import com.pitahmzalendo.kejafy.feature.auth.presentation.OnboardingViewModel
 import com.pitahmzalendo.kejafy.feature.auth.presentation.SignInScreen
 import com.pitahmzalendo.kejafy.feature.auth.presentation.SignInViewModel
 import com.pitahmzalendo.kejafy.feature.profile.presentation.ProfileScreen
+import com.pitahmzalendo.kejafy.feature.agent.presentation.AgentHubScreen
+import com.pitahmzalendo.kejafy.feature.agent.presentation.AgentHubViewModel
+import com.pitahmzalendo.kejafy.feature.agent.presentation.ListingEditorScreen
+import com.pitahmzalendo.kejafy.feature.agent.presentation.ListingEditorViewModel
 import com.pitahmzalendo.kejafy.feature.profile.presentation.ProfileViewModel
 import com.pitahmzalendo.kejafy.ui.components.SignInRequired
 import androidx.compose.material.icons.Icons
@@ -49,6 +53,9 @@ fun KejafyNavHost(
     favoritesViewModel: FavoritesViewModel,
     chatViewModel: ChatViewModel,
     profileViewModel: ProfileViewModel,
+    agentHubViewModel: AgentHubViewModel,
+    listingEditorViewModel: ListingEditorViewModel,
+    signOut: () -> Unit,
     startDestination: String,
     isOnboardingCompleted: Boolean,
     isSignedIn: () -> Boolean,
@@ -256,8 +263,60 @@ fun KejafyNavHost(
                         reelFeedViewModel.loadFeed()
                     }
                 },
+                onAgentClick = { navController.navigate(Screen.AgentHub.route) },
                 onComingSoon = profileViewModel::showMessage,
                 onMessageShown = profileViewModel::messageShown
+            )
+        }
+
+        composable(Screen.AgentHub.route) {
+            val state by agentHubViewModel.uiState.collectAsState()
+            // Also refreshes after returning from the editor or from signing in.
+            LaunchedEffect(Unit) { agentHubViewModel.load() }
+            AgentHubScreen(
+                state = state,
+                onBackClick = { navController.popBackStack() },
+                onRetry = agentHubViewModel::load,
+                onSignInClick = { navController.navigate(Screen.Auth.route) },
+                onSignInAgainClick = {
+                    // The approval only shows up in a fresh session.
+                    signOut()
+                    navController.navigate(Screen.Auth.route)
+                },
+                onFormChange = agentHubViewModel::updateForm,
+                newCaptureUri = agentHubViewModel::newSelfieUri,
+                onSubmitApplication = agentHubViewModel::submitApplication,
+                onFilterChange = agentHubViewModel::setFilter,
+                onNewListingClick = { navController.navigate(Screen.ListingEditor.createRoute()) },
+                onListingClick = { id -> navController.navigate(Screen.ListingEditor.createRoute(id)) },
+                onMessageShown = agentHubViewModel::messageShown
+            )
+        }
+
+        composable(
+            route = Screen.ListingEditor.route,
+            arguments = listOf(navArgument("listingId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val listingId = backStackEntry.arguments?.getLong("listingId") ?: 0L
+            val state by listingEditorViewModel.uiState.collectAsState()
+            LaunchedEffect(listingId) { listingEditorViewModel.start(listingId) }
+            ListingEditorScreen(
+                state = state,
+                onEdit = listingEditorViewModel::edit,
+                onBack = listingEditorViewModel::back,
+                onClose = {
+                    listingEditorViewModel.reset()
+                    navController.popBackStack()
+                },
+                onGoTo = listingEditorViewModel::goTo,
+                onNext = listingEditorViewModel::next,
+                onUseLocation = listingEditorViewModel::useCurrentLocation,
+                newCaptureUri = listingEditorViewModel::newCaptureUri,
+                onAddVideo = listingEditorViewModel::addVideo,
+                onAddPlace = listingEditorViewModel::addNearbyPlace,
+                onRemovePlace = listingEditorViewModel::removeNearbyPlace,
+                onArchive = listingEditorViewModel::archive,
+                onMessageShown = listingEditorViewModel::messageShown
             )
         }
 

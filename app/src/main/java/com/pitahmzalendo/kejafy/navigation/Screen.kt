@@ -10,6 +10,11 @@ sealed class Screen(val route: String) {
     object Favorites : Screen("favorites")
     object Conversations : Screen("conversations")
     object Profile : Screen("profile")
+    object AgentHub : Screen("agent")
+    object ListingEditor : Screen("agent/listing/{listingId}") {
+        /** 0 starts a new listing. */
+        fun createRoute(listingId: Long = 0) = "agent/listing/$listingId"
+    }
     object Chat : Screen("chat/{conversationId}") {
         fun createRoute(conversationId: Long) = "chat/$conversationId"
     }
