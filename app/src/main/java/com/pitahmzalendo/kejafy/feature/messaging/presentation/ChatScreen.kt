@@ -5,6 +5,8 @@ import com.pitahmzalendo.kejafy.ui.components.SellerReportReasons
 import com.pitahmzalendo.kejafy.ui.components.ReportDialog
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Person
+import com.pitahmzalendo.kejafy.feature.messaging.domain.model.sellerProfileId
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.background
@@ -72,6 +74,7 @@ fun ChatScreen(
     onListingClick: (Long) -> Unit,
     onMessageShown: () -> Unit,
     onReport: (ReportReason, String?) -> Unit = { _, _ -> },
+    onSellerClick: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -114,14 +117,19 @@ fun ChatScreen(
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") }
                 Spacer(Modifier.width(6.dp))
-                Avatar(conversation?.otherParticipantName ?: "", conversation?.otherParticipantAvatarUrl, 40)
+                val sellerId = conversation?.sellerProfileId
+                val openSeller = Modifier.clickable(enabled = sellerId != null, onClickLabel = "View profile") { sellerId?.let(onSellerClick) }
+                Box(Modifier.clip(CircleShape).then(openSeller)) {
+                    Avatar(conversation?.otherParticipantName ?: "", conversation?.otherParticipantAvatarUrl, 40)
+                }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         conversation?.otherParticipantName ?: "Chat",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = openSeller
                     )
                     conversation?.listingTitle?.let { title ->
                         Row(
@@ -141,6 +149,13 @@ fun ChatScreen(
                             contentAlignment = Alignment.Center
                         ) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            state.conversation.sellerProfileId?.let { id ->
+                                DropdownMenuItem(
+                                    text = { Text("View profile") },
+                                    leadingIcon = { Icon(Icons.Rounded.Person, contentDescription = null) },
+                                    onClick = { menuOpen = false; onSellerClick(id) }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Report seller") },
                                 leadingIcon = { Icon(Icons.Rounded.Flag, contentDescription = null) },

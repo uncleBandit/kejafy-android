@@ -98,6 +98,7 @@ import com.pitahmzalendo.kejafy.feature.reels.presentation.components.ReelPlayer
 import com.pitahmzalendo.kejafy.ui.components.LightSystemBarIcons
 import com.pitahmzalendo.kejafy.ui.components.formatCount
 import com.pitahmzalendo.kejafy.ui.components.formatPrice
+import com.pitahmzalendo.kejafy.feature.listings.presentation.seller.ListedByRow
 import com.pitahmzalendo.kejafy.ui.components.label
 import com.pitahmzalendo.kejafy.ui.theme.KejaAmber
 import com.pitahmzalendo.kejafy.ui.theme.KejaForest
@@ -127,6 +128,7 @@ fun PropertyDetailsScreen(
     onAdminToolsClick: () -> Unit = {},
     currentUserId: Long? = null,
     onDeleteComment: (ListingComment) -> Unit = {},
+    onSellerClick: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -162,7 +164,8 @@ fun PropertyDetailsScreen(
                 onSetFeatured = onSetFeatured,
                 onAdminToolsClick = onAdminToolsClick,
                 currentUserId = currentUserId,
-                onDeleteComment = onDeleteComment
+                onDeleteComment = onDeleteComment,
+                onSellerClick = onSellerClick
             )
             state.isLoading -> {
                 LightSystemBarIcons()
@@ -211,7 +214,8 @@ private fun Details(
     onSetFeatured: (Int?) -> Unit,
     onAdminToolsClick: () -> Unit,
     currentUserId: Long?,
-    onDeleteComment: (ListingComment) -> Unit
+    onDeleteComment: (ListingComment) -> Unit,
+    onSellerClick: (Long) -> Unit
 ) {
     val context = LocalContext.current
     var reporting by remember { mutableStateOf(false) }
@@ -257,6 +261,11 @@ private fun Details(
                 if (isAdmin) {
                     Spacer(Modifier.height(20.dp))
                     AdminFeatureCard(listing.isFeatured, state.isUpdatingFeature, onSetFeatured, onAdminToolsClick)
+                }
+
+                listing.agent?.let { seller ->
+                    Spacer(Modifier.height(20.dp))
+                    ListedByRow(seller.name, seller.profileImageUrl, onClick = { onSellerClick(seller.id) })
                 }
 
                 listing.description?.takeIf { it.isNotBlank() }?.let {

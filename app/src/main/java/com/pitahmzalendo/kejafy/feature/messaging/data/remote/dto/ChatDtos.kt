@@ -5,6 +5,8 @@ data class ConversationResponseDto(
     val otherParticipantId: Long?,
     val otherParticipantName: String,
     val otherParticipantAvatarUrl: String?,
+    /** Null from servers that predate the flag. */
+    val otherParticipantIsSeller: Boolean? = null,
     val originListingId: Long?,
     val originListingTitle: String?,
     val unreadCount: Long,

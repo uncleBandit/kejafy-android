@@ -27,5 +27,10 @@ data class ListingFeedItemDto(
     val featured: Boolean = false,
     /** Checked by the KejaFy team; earned, never bought. */
     val verified: Boolean = false,
-    val verificationLevel: String? = null
+    val verificationLevel: String? = null,
+    /** On every card, so a guest can open the seller's profile too. */
+    val sellerId: Long? = null,
+    /** Signed-in only. */
+    val sellerName: String? = null,
+    val sellerAvatarUrl: String? = null
 )

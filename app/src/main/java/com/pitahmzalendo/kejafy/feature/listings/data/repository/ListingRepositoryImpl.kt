@@ -1,5 +1,7 @@
 package com.pitahmzalendo.kejafy.feature.listings.data.repository
 
+import com.pitahmzalendo.kejafy.feature.agent.domain.model.SellerType
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.SellerProfile
 import com.pitahmzalendo.kejafy.feature.listings.data.mapper.toDomain
 import com.pitahmzalendo.kejafy.feature.listings.data.remote.ListingApi
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingComment
@@ -104,6 +106,32 @@ class ListingRepositoryImpl(
 
     override suspend fun getFeaturedListings(): Result<List<PropertyListing>> = runCatching {
         api.getFeatured().items.map { it.toDomain() }
+    }
+
+    override suspend fun getSeller(sellerId: Long): Result<SellerProfile> = runCatching {
+        val dto = api.getSeller(sellerId)
+        SellerProfile(
+            id = dto.id,
+            name = dto.name?.takeIf { it.isNotBlank() } ?: "KejaFy seller",
+            avatarUrl = dto.avatarUrl,
+            sellerType = dto.sellerType?.let { t -> SellerType.entries.firstOrNull { it.name == t } },
+            memberSince = dto.memberSince?.let(::monthYear),
+            liveListings = dto.liveListings,
+            verifiedListings = dto.verifiedListings,
+            isLocked = dto.locked
+        )
+    }
+
+    override suspend fun getSellerListings(sellerId: Long, cursor: String?): Result<PagedResult<PropertyListing>> = runCatching {
+        api.getSellerListings(sellerId, page = cursor?.toIntOrNull()).toDomain { it.toDomain() }
+    }
+
+    /** "2026-03-14" → "Mar 2026". */
+    private fun monthYear(date: String): String? {
+        val parts = date.split("-")
+        val month = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        val name = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec").getOrNull(month - 1) ?: return null
+        return "$name ${parts[0]}"
     }
 
     private fun Response<Unit>.orThrow() {
