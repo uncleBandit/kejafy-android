@@ -13,11 +13,13 @@ data class SearchUiState(
     val nextCursor: String? = null,
     val hasMore: Boolean = false,
     /** Paid promotions running now, shown as a strip while browsing. */
-    val featured: List<PropertyListing> = emptyList()
+    val featured: List<PropertyListing> = emptyList(),
+    /** The current query and filters came from the user's home preferences, untouched since. */
+    val fromPreferences: Boolean = false
 ) {
-    /** Plain browsing: no search text and no filters, so the strip fits. */
+    /** Plain browsing (no search of their own), so the featured strip fits. */
     val isBrowsing: Boolean
-        get() = query.isBlank() && filters == ListingFilters()
+        get() = fromPreferences || (query.isBlank() && filters == ListingFilters())
 
     /** Filters set in the sheet, for the badge on the filter button. */
     val activeFilterCount: Int

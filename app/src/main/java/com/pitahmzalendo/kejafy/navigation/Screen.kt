@@ -16,6 +16,7 @@ sealed class Screen(val route: String) {
     object Admin : Screen("admin")
     object AdminBilling : Screen("admin/billing")
     object MyReports : Screen("profile/reports")
+    object HomePreferences : Screen("profile/preferences")
     object AdminListingTools : Screen("admin/listing-tools/{listingId}") {
         fun createRoute(listingId: Long) = "admin/listing-tools/$listingId"
     }

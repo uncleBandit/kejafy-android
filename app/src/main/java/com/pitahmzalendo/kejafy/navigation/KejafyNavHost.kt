@@ -1,5 +1,7 @@
 package com.pitahmzalendo.kejafy.navigation
 
+import com.pitahmzalendo.kejafy.feature.profile.presentation.HomePreferencesViewModel
+import com.pitahmzalendo.kejafy.feature.profile.presentation.HomePreferencesScreen
 import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminSellerStandingViewModel
 import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminSellerStandingScreen
 import com.pitahmzalendo.kejafy.feature.profile.presentation.MyReportsViewModel
@@ -83,6 +85,7 @@ fun KejafyNavHost(
     featureListingViewModel: FeatureListingViewModel,
     adminListingToolsViewModel: AdminListingToolsViewModel,
     myReportsViewModel: MyReportsViewModel,
+    homePreferencesViewModel: HomePreferencesViewModel,
     adminSellerStandingViewModel: AdminSellerStandingViewModel,
     membershipViewModel: MembershipViewModel,
     editProfileViewModel: EditProfileViewModel,
@@ -331,6 +334,7 @@ fun KejafyNavHost(
                 onAdminBillingClick = { navController.navigate(Screen.AdminBilling.route) },
                 onMembershipClick = { navController.navigate(Screen.Membership.route) },
                 onMyReportsClick = { navController.navigate(Screen.MyReports.route) },
+                onHomePreferencesClick = { navController.navigate(Screen.HomePreferences.route) },
                 onEditProfileClick = { navController.navigate(Screen.EditProfile.route) },
                 onComingSoon = profileViewModel::showMessage,
                 onMessageShown = profileViewModel::messageShown
@@ -360,6 +364,24 @@ fun KejafyNavHost(
                 onPlansClick = { navController.navigate(Screen.Membership.route) },
                 onFeatureClick = { id -> navController.navigate(Screen.FeatureListing.createRoute(id)) },
                 onMessageShown = agentHubViewModel::messageShown
+            )
+        }
+
+        composable(Screen.HomePreferences.route) {
+            val state by homePreferencesViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { homePreferencesViewModel.load() }
+            // Explore picks up the new preferences straight away.
+            LaunchedEffect(Unit) { homePreferencesViewModel.saved.collect(searchViewModel::applyPreferences) }
+            HomePreferencesScreen(
+                state = state,
+                onBackClick = { navController.popBackStack() },
+                onSignInClick = { navController.navigate(Screen.Auth.route) },
+                onRetry = homePreferencesViewModel::load,
+                onEdit = homePreferencesViewModel::edit,
+                onIntentChange = homePreferencesViewModel::setIntent,
+                onBudgetChange = homePreferencesViewModel::setBudget,
+                onSave = homePreferencesViewModel::save,
+                onMessageShown = homePreferencesViewModel::messageShown
             )
         }
 

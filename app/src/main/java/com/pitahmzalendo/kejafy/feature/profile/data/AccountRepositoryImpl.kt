@@ -1,5 +1,8 @@
 package com.pitahmzalendo.kejafy.feature.profile.data
 
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyType
+import com.pitahmzalendo.kejafy.feature.profile.domain.HomeIntent
+import com.pitahmzalendo.kejafy.feature.profile.domain.HomePreferences
 import com.pitahmzalendo.kejafy.feature.profile.domain.CardCheckout
 
 import com.pitahmzalendo.kejafy.core.auth.UserRole
@@ -74,5 +77,37 @@ class AccountRepositoryImpl(private val api: AccountApi) : AccountRepository {
     override suspend fun startFeatureCardPayment(listingId: Long, packageCode: String) = runCatching {
         api.payForFeatureByCard(FeaturedCardPaymentRequestDto(listingId, packageCode))
             .let { CardCheckout(it.transactionId, it.clientSecret, it.publishableKey) }
+    }
+
+    override suspend fun getHomePreferences() = runCatching { api.getHomePreferences().toDomain() }
+
+    override suspend fun saveHomePreferences(preferences: HomePreferences) = runCatching {
+        api.saveHomePreferences(
+            HomePreferencesDto(
+                intent = preferences.intent?.name,
+                neighbourhood = preferences.neighbourhood?.trim()?.ifBlank { null },
+                // The backend has no VILLA; send only types it knows.
+                propertyTypes = preferences.propertyTypes.filter { it in BACKEND_PROPERTY_TYPES }.map { it.name },
+                minPrice = preferences.minPrice?.toBigDecimal(),
+                maxPrice = preferences.maxPrice?.toBigDecimal(),
+                minBedrooms = preferences.minBedrooms,
+                notificationsEnabled = preferences.notificationsEnabled
+            )
+        ).toDomain()
+    }
+
+    private fun HomePreferencesDto.toDomain() = HomePreferences(
+        saved = saved,
+        intent = HomeIntent.entries.firstOrNull { it.name == intent },
+        neighbourhood = neighbourhood,
+        propertyTypes = propertyTypes.orEmpty().mapNotNull { name -> PropertyType.entries.firstOrNull { it.name == name } }.toSet(),
+        minPrice = minPrice?.toLong(),
+        maxPrice = maxPrice?.toLong(),
+        minBedrooms = minBedrooms,
+        notificationsEnabled = notificationsEnabled == true
+    )
+
+    private companion object {
+        val BACKEND_PROPERTY_TYPES = PropertyType.entries.toSet() - PropertyType.VILLA
     }
 }

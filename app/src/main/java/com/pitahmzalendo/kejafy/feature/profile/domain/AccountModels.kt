@@ -1,5 +1,8 @@
 package com.pitahmzalendo.kejafy.feature.profile.domain
 
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyType
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingType
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingFilters
 import com.pitahmzalendo.kejafy.core.auth.UserRole
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.SellerType
 import java.math.BigDecimal
@@ -94,7 +97,49 @@ interface AccountRepository {
     /** Starts a card payment for a seller plan, to finish in Stripe's PaymentSheet. */
     suspend fun startCardPayment(planCode: String): Result<CardCheckout>
     suspend fun startFeatureCardPayment(listingId: Long, packageCode: String): Result<CardCheckout>
+    suspend fun getHomePreferences(): Result<HomePreferences>
+    /** Replaces everything saved: a null field means "no preference". */
+    suspend fun saveHomePreferences(preferences: HomePreferences): Result<HomePreferences>
 }
 
 /** What Stripe's PaymentSheet needs; [transactionId] is ours, polled afterwards. */
 data class CardCheckout(val transactionId: Long, val clientSecret: String, val publishableKey: String)
+
+/** What the user is looking for. Invest browses homes for sale, like Buy. */
+enum class HomeIntent(val label: String) {
+    RENT("Rent"),
+    BUY("Buy"),
+    INVEST("Invest");
+
+    val listingType: ListingType get() = if (this == RENT) ListingType.RENT else ListingType.SALE
+}
+
+/**
+ * Saved on the account (GET/PUT /api/v1/users/me/preferences) and used as
+ * Explore's starting filters. [saved] is false until the user sets any.
+ */
+data class HomePreferences(
+    val saved: Boolean = false,
+    val intent: HomeIntent? = null,
+    val neighbourhood: String? = null,
+    val propertyTypes: Set<PropertyType> = emptySet(),
+    /** Whole KES. */
+    val minPrice: Long? = null,
+    val maxPrice: Long? = null,
+    /** 0 = studio or bigger. */
+    val minBedrooms: Int? = null,
+    val notificationsEnabled: Boolean = false
+) {
+    /** The search filters these preferences stand for. */
+    fun toFilters() = ListingFilters(
+        listingType = intent?.listingType,
+        propertyTypes = propertyTypes,
+        minPrice = minPrice,
+        maxPrice = maxPrice,
+        bedrooms = minBedrooms
+    )
+
+    val isEmpty: Boolean
+        get() = intent == null && neighbourhood.isNullOrBlank() && propertyTypes.isEmpty() &&
+            minPrice == null && maxPrice == null && minBedrooms == null
+}

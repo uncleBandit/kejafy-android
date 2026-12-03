@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.profile.data
 
+import retrofit2.http.PUT
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
@@ -75,7 +76,25 @@ data class MpesaPaymentDto(val transactionId: Long, val checkoutRequestId: Strin
 
 data class PaymentStatusDto(val transactionId: Long, val status: String, val plan: String?, val providerReceipt: String?, val failureReason: String?)
 
+/** Mirrors the backend's HomePreferencesResponse / UpdateHomePreferencesRequest. */
+data class HomePreferencesDto(
+    val saved: Boolean = false,
+    val intent: String? = null,
+    val neighbourhood: String? = null,
+    val propertyTypes: List<String>? = null,
+    val minPrice: java.math.BigDecimal? = null,
+    val maxPrice: java.math.BigDecimal? = null,
+    val minBedrooms: Int? = null,
+    val notificationsEnabled: Boolean? = null
+)
+
 interface AccountApi {
+    @GET("api/v1/users/me/preferences")
+    suspend fun getHomePreferences(): HomePreferencesDto
+
+    @PUT("api/v1/users/me/preferences")
+    suspend fun saveHomePreferences(@Body body: HomePreferencesDto): HomePreferencesDto
+
     @GET("api/v1/users/me")
     suspend fun getProfile(): UserProfileDto
 

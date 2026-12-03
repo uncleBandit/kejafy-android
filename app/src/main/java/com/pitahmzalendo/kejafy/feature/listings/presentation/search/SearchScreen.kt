@@ -164,6 +164,14 @@ fun SearchScreen(
         }
         Spacer(Modifier.height(12.dp))
         QuickFilters(state.filters, onFiltersChange)
+        if (state.fromPreferences) {
+            Text(
+                "Showing homes that match your preferences",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, top = 6.dp)
+            )
+        }
 
         Box(Modifier.weight(1f)) {
             when {
