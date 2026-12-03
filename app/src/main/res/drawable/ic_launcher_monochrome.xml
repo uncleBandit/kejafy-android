@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Themed icon: one colour, the ring cut out so the system tint shows it. -->
+    <group android:scaleX="0.975" android:scaleY="0.975" android:translateX="22.8" android:translateY="22.8">
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M30.7,4.48A2,2 0,0 1,33.3 4.48L53.3,21.48A2,2 0,0 1,54 23L54,32C54,45 33.25,61.56 33.25,61.56A2,2 0,0 1,30.75 61.56C30.75,61.56 10,45 10,32L10,23A2,2 0,0 1,10.7 21.48Z M32,21.5a10.5,10.5 0,1 0,0 21a10.5,10.5 0,1 0,0 -21Z M32,26.5a5.5,5.5 0,1 0,0 11a5.5,5.5 0,1 0,0 -11Z" />
+    </group>
+</vector>
