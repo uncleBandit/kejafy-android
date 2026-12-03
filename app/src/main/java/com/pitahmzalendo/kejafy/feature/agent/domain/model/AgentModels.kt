@@ -16,6 +16,13 @@ enum class ListingStatus {
 
 enum class ApplicationStatus { PENDING, APPROVED, REJECTED }
 
+/** Who a seller is. Everyone who lists goes through the same ID check. */
+enum class SellerType(val label: String, val description: String) {
+    AGENT("Agent", "I manage or sell homes for other people"),
+    OWNER("Owner", "I'm listing a home I own"),
+    DEVELOPER("Developer", "I'm selling units in a development")
+}
+
 data class AgentApplication(
     val id: Long,
     val status: ApplicationStatus,
@@ -34,6 +41,8 @@ data class EnvironmentRatings(
 
 data class AgentListing(
     val id: Long,
+    /** The seller's user id (admin views use it for standing). */
+    val agentId: Long? = null,
     val title: String,
     val description: String,
     val propertyType: PropertyType?,
@@ -56,7 +65,11 @@ data class AgentListing(
     val environment: EnvironmentRatings,
     /** Only filled in for admins reviewing someone else's listing. */
     val agentName: String? = null,
-    val agentPhone: String? = null
+    val agentPhone: String? = null,
+    /** Paid (or admin-granted) promotion running now; [featuredUntil] is when it ends. */
+    val isFeatured: Boolean = false,
+    val featuredUntil: String? = null,
+    val verification: com.pitahmzalendo.kejafy.feature.listings.domain.model.VerificationLevel? = null
 )
 
 /** What the agent types into the listing form. */
@@ -99,4 +112,4 @@ enum class NearbyPlaceType(val label: String, val category: AmenityCategory) {
     PETROL_STATION("Petrol station", AmenityCategory.FUEL)
 }
 
-enum class UploadPurpose { LISTING_VIDEO, LISTING_PHOTO, KYC_DOCUMENT, AVATAR }
+enum class UploadPurpose { LISTING_VIDEO, LISTING_PHOTO, KYC_DOCUMENT, VERIFICATION_EVIDENCE, AVATAR }

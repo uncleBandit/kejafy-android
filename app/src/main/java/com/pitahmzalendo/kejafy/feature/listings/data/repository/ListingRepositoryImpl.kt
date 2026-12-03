@@ -10,6 +10,8 @@ import com.pitahmzalendo.kejafy.feature.listings.domain.model.ReportReason
 import com.pitahmzalendo.kejafy.feature.listings.data.remote.CreateCommentDto
 import com.pitahmzalendo.kejafy.feature.listings.data.remote.CreateReportDto
 import retrofit2.HttpException
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.MyReport
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ReportStatus
 import retrofit2.Response
 import com.pitahmzalendo.kejafy.feature.listings.domain.repository.ListingRepository
 
@@ -64,12 +66,44 @@ class ListingRepositoryImpl(
         (if (liked) api.like(listingId) else api.unlike(listingId)).orThrow()
     }
 
+    override suspend fun deleteComment(listingId: Long, commentId: Long): Result<Unit> = runCatching {
+        val response = api.deleteComment(listingId, commentId)
+        if (!response.isSuccessful) throw retrofit2.HttpException(response)
+    }
+
     override suspend fun postComment(listingId: Long, body: String, parentId: Long?): Result<ListingComment> = runCatching {
         api.postComment(listingId, CreateCommentDto(body.trim(), parentId)).toDomain()
     }
 
     override suspend fun reportListing(listingId: Long, reason: ReportReason, details: String?): Result<Unit> = runCatching {
         api.reportListing(listingId, CreateReportDto(reason.name, details?.trim()?.ifBlank { null })).orThrow()
+    }
+
+    override suspend fun reportAgent(agentId: Long, reason: ReportReason, details: String?): Result<Unit> = runCatching {
+        api.reportAgent(agentId, CreateReportDto(reason.name, details?.trim()?.ifBlank { null })).orThrow()
+    }
+
+    override suspend fun getMyReports(): Result<List<MyReport>> = runCatching {
+        api.getMyReports().items.map { dto ->
+            val aboutSeller = dto.targetType == "AGENT"
+            MyReport(
+                id = dto.id,
+                isAboutSeller = aboutSeller,
+                listingId = dto.reportedListingId,
+                subject = (if (aboutSeller) dto.reportedAgentName else dto.reportedListingTitle)
+                    ?: if (aboutSeller) "A seller" else "A listing",
+                reason = ReportReason.entries.firstOrNull { it.name == dto.reason } ?: ReportReason.OTHER,
+                details = dto.details,
+                status = ReportStatus.entries.firstOrNull { it.name == dto.status } ?: ReportStatus.PENDING,
+                resolutionNotes = dto.resolutionNotes,
+                createdAt = dto.createdAt,
+                reviewedAt = dto.reviewedAt
+            )
+        }
+    }
+
+    override suspend fun getFeaturedListings(): Result<List<PropertyListing>> = runCatching {
+        api.getFeatured().items.map { it.toDomain() }
     }
 
     private fun Response<Unit>.orThrow() {

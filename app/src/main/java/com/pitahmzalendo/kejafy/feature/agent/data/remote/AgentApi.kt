@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.agent.data.remote
 
+import com.pitahmzalendo.kejafy.feature.agent.data.remote.dto.SellerStandingDto
 import com.pitahmzalendo.kejafy.feature.agent.data.remote.dto.AddAmenityRequestDto
 import com.pitahmzalendo.kejafy.feature.agent.data.remote.dto.AddVideoRequestDto
 import com.pitahmzalendo.kejafy.feature.agent.data.remote.dto.AgentApplicationDto
@@ -60,4 +61,8 @@ interface AgentApi {
 
     @POST("api/v1/agent/listings/{id}/archive")
     suspend fun archive(@Path("id") id: Long): AgentListingDto
+
+    /** The caller's strikes and what they currently block. */
+    @GET("api/v1/standing/me")
+    suspend fun getMyStanding(): SellerStandingDto
 }

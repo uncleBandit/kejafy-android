@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.admin.presentation
 
+import androidx.compose.material3.TextButton
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -136,6 +137,7 @@ fun ApplicationReviewScreen(
         ) {
             Section("Applicant") {
                 InfoRow("Name", application.applicantName)
+                InfoRow("Applying as", "${application.sellerType.label} · ${application.sellerType.description}")
                 InfoRow("ID number", application.idNumber)
                 formatDate(application.submittedAt)?.let { InfoRow("Applied", it) }
             }
@@ -179,7 +181,8 @@ fun ListingReviewScreen(
     canDecide: Boolean,
     onBackClick: () -> Unit,
     onApprove: () -> Unit,
-    onReject: (String) -> Unit
+    onReject: (String) -> Unit,
+    onSellerStandingClick: (Long) -> Unit = {}
 ) {
     if (listing == null) return Handled(onBackClick)
     val context = LocalContext.current
@@ -240,6 +243,9 @@ fun ListingReviewScreen(
 
             Section("Agent") {
                 InfoRow("Name", listing.agentName ?: "Unknown")
+                listing.agentId?.let { sellerId ->
+                    TextButton(onClick = { onSellerStandingClick(sellerId) }) { Text("Standing & strikes →") }
+                }
                 listing.agentPhone?.let { phone ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Phone", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(120.dp))

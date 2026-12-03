@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material.icons.rounded.Videocam
@@ -72,7 +73,9 @@ fun AdminScreen(
     onApplicationClick: (Long) -> Unit,
     onListingClick: (Long) -> Unit,
     onResolveReport: (id: Long, actionTaken: Boolean, notes: String?, takeDown: Boolean) -> Unit,
+    onBillingClick: () -> Unit,
     onMessageShown: () -> Unit,
+    onSellerStandingClick: (sellerId: Long, name: String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -94,6 +97,13 @@ fun AdminScreen(
                     Modifier
                         .size(44.dp)
                         .clip(CircleShape)
+                        .clickable(onClick = onBillingClick),
+                    contentAlignment = Alignment.Center
+                ) { Icon(Icons.Rounded.Payments, contentDescription = "Plans & pricing") }
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
                         .clickable(onClick = onRefresh),
                     contentAlignment = Alignment.Center
                 ) { Icon(Icons.Rounded.Refresh, contentDescription = "Refresh") }
@@ -108,7 +118,7 @@ fun AdminScreen(
                     when (state.tab) {
                         AdminTab.Agents -> ApplicationsTab(state.queues.applications, onApplicationClick)
                         AdminTab.Listings -> ListingsTab(state.queues.listings, onListingClick)
-                        AdminTab.Reports -> ReportsTab(state, onListingClick, onResolveReport)
+                        AdminTab.Reports -> ReportsTab(state, onListingClick, onResolveReport, onSellerStandingClick)
                     }
                 }
             }
@@ -192,7 +202,7 @@ private fun ApplicationsTab(applications: List<ApplicationForReview>, onClick: (
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(app.applicantName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Text("ID ${app.idNumber}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${app.sellerType.label} · ID ${app.idNumber}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         listOfNotNull(
                             formatDate(app.submittedAt)?.let { "Applied $it" },
@@ -266,7 +276,8 @@ private fun ListingRow(listing: AgentListing, onClick: () -> Unit) {
 private fun ReportsTab(
     state: AdminUiState,
     onListingClick: (Long) -> Unit,
-    onResolve: (Long, Boolean, String?, Boolean) -> Unit
+    onResolve: (Long, Boolean, String?, Boolean) -> Unit,
+    onSellerStandingClick: (Long, String) -> Unit
 ) {
     val reports = state.queues.reports
     val flagged = state.queues.flaggedListings
@@ -292,7 +303,13 @@ private fun ReportsTab(
             item { Text("Open reports", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground) }
         }
         items(reports, key = { "report-${it.id}" }) { report ->
-            ReportCard(report, busy = report.id in state.busy, onDismiss = { resolving = report to false }, onAct = { resolving = report to true })
+            ReportCard(
+                report,
+                busy = report.id in state.busy,
+                onDismiss = { resolving = report to false },
+                onAct = { resolving = report to true },
+                onStanding = report.agentId?.let { id -> { onSellerStandingClick(id, report.targetName) } }
+            )
         }
     }
     resolving?.let { (report, actionTaken) ->
@@ -304,7 +321,7 @@ private fun ReportsTab(
 }
 
 @Composable
-private fun ReportCard(report: Report, busy: Boolean, onDismiss: () -> Unit, onAct: () -> Unit) {
+private fun ReportCard(report: Report, busy: Boolean, onDismiss: () -> Unit, onAct: () -> Unit, onStanding: (() -> Unit)?) {
     val shape = RoundedCornerShape(22.dp)
     Column(
         Modifier
@@ -341,6 +358,9 @@ private fun ReportCard(report: Report, busy: Boolean, onDismiss: () -> Unit, onA
         }
         Spacer(Modifier.height(6.dp))
         Text("Reported by ${report.reporterName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (onStanding != null) {
+            TextButton(onClick = onStanding) { Text("Seller's standing & strikes →") }
+        }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedButton(onClick = onDismiss, enabled = !busy, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1f)) {
@@ -363,7 +383,8 @@ private fun ResolveDialog(report: Report, actionTaken: Boolean, onCancel: () -> 
         text = {
             Column {
                 Text(
-                    if (actionTaken) "Record what you did. The reporter's concern was valid."
+                    if (actionTaken && report.aboutListing) "Record what you did. Upholding a listing report gives its seller a strike."
+                    else if (actionTaken) "Record what you did. To give the seller a strike, use their standing page."
                     else "Nothing wrong found. Note why, for the record.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

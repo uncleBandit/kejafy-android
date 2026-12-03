@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.listings.presentation.search
 
+import com.pitahmzalendo.kejafy.feature.listings.domain.repository.ListingRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pitahmzalendo.kejafy.core.network.userMessage
@@ -14,7 +15,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class SearchViewModel(
-    private val searchListingsUseCase: SearchListingsUseCase
+    private val searchListingsUseCase: SearchListingsUseCase,
+    private val listingRepository: ListingRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -28,6 +30,14 @@ class SearchViewModel(
         if (started) return
         started = true
         search(debounce = false)
+        loadFeatured()
+    }
+
+    private fun loadFeatured() {
+        viewModelScope.launch {
+            // A missing strip isn't worth an error; search still works.
+            listingRepository.getFeaturedListings().onSuccess { list -> _uiState.update { it.copy(featured = list) } }
+        }
     }
 
     fun onQueryChange(query: String) {
@@ -40,7 +50,10 @@ class SearchViewModel(
         search(debounce = false)
     }
 
-    fun retry() = search(debounce = false)
+    fun retry() {
+        search(debounce = false)
+        if (_uiState.value.featured.isEmpty()) loadFeatured()
+    }
 
     private fun search(debounce: Boolean) {
         searchJob?.cancel()

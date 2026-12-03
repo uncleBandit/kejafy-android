@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.listings.domain.repository
 
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.MyReport
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingComment
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingFilters
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PagedResult
@@ -26,5 +27,14 @@ interface ListingRepository {
     /** [parentId] makes it a reply. Needs a member (or the listing's agent). */
     suspend fun postComment(listingId: Long, body: String, parentId: Long?): Result<ListingComment>
 
+    suspend fun deleteComment(listingId: Long, commentId: Long): Result<Unit>
+
     suspend fun reportListing(listingId: Long, reason: ReportReason, details: String?): Result<Unit>
+
+    /** [agentId] is a user id, e.g. a chat's other participant. */
+    suspend fun reportAgent(agentId: Long, reason: ReportReason, details: String?): Result<Unit>
+
+    suspend fun getMyReports(): Result<List<MyReport>>
+
+    suspend fun getFeaturedListings(): Result<List<PropertyListing>>
 }

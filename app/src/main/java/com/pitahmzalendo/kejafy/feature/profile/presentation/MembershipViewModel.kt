@@ -1,46 +1,42 @@
 package com.pitahmzalendo.kejafy.feature.profile.presentation
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pitahmzalendo.kejafy.core.auth.UserRole
 import com.pitahmzalendo.kejafy.core.network.httpCode
 import com.pitahmzalendo.kejafy.core.network.userMessage
 import com.pitahmzalendo.kejafy.feature.profile.domain.AccountRepository
 import com.pitahmzalendo.kejafy.feature.profile.domain.Membership
-import com.pitahmzalendo.kejafy.feature.profile.domain.MembershipPlan
-import com.pitahmzalendo.kejafy.feature.profile.domain.PaymentState
+import com.pitahmzalendo.kejafy.feature.profile.domain.PlanOption
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-sealed interface PaymentPhase {
-    data object Idle : PaymentPhase
-    data object Sending : PaymentPhase
-    /** The STK push reached the phone; waiting for the user's PIN. */
-    data object WaitingForPin : PaymentPhase
-    data class Succeeded(val receipt: String?) : PaymentPhase
-    data class Failed(val reason: String) : PaymentPhase
-}
-
 data class MembershipUiState(
     val isLoading: Boolean = true,
     val needsSignIn: Boolean = false,
     val error: String? = null,
     val membership: Membership? = null,
-    val selectedPlan: MembershipPlan = MembershipPlan.MONTHLY,
+    /** Only approved sellers (AGENT role) can buy a plan; null until the profile loads. */
+    val role: UserRole? = null,
+    /** Plan code picked by the user; null shows the current plan, or the first one, as selected. */
+    val selectedPlan: String? = null,
     val phone: String = "",
     val payment: PaymentPhase = PaymentPhase.Idle
 ) {
-    val phoneValid get() = PHONE.matches(phone.replace(" ", ""))
+    val phoneValid get() = isMpesaPhone(phone)
 
-    private companion object {
-        // Same rule as the backend: a Safaricom number, 07…/01… or 2547…/2541…
-        val PHONE = Regex("^(0[71][0-9]{8}|\\+?254[71][0-9]{8})$")
-    }
+    val isSeller get() = role == UserRole.AGENT
+
+    val selectedOption: PlanOption?
+        get() {
+            val plans = membership?.plans.orEmpty()
+            val code = selectedPlan ?: membership?.planCode?.takeIf { membership.active }
+            return plans.firstOrNull { it.code == code } ?: plans.firstOrNull()
+        }
 }
 
 class MembershipViewModel(private val repository: AccountRepository) : ViewModel() {
@@ -51,9 +47,19 @@ class MembershipViewModel(private val repository: AccountRepository) : ViewModel
     private var pollJob: Job? = null
 
     fun load() {
-        if (_uiState.value.payment is PaymentPhase.WaitingForPin) return
+        if (_uiState.value.payment.isBusy) return
         _uiState.update { it.copy(isLoading = it.membership == null, error = null, needsSignIn = false) }
         viewModelScope.launch {
+            val profile = repository.getProfile().getOrElse { e ->
+                _uiState.update {
+                    if (e.httpCode == 401) it.copy(isLoading = false, needsSignIn = true)
+                    else it.copy(isLoading = false, error = e.userMessage())
+                }
+                return@launch
+            }
+            _uiState.update { state ->
+                state.copy(role = profile.role, phone = state.phone.ifBlank { profile.phoneNumber.orEmpty() })
+            }
             repository.getMembership()
                 .onSuccess { membership -> _uiState.update { it.copy(isLoading = false, membership = membership) } }
                 .onFailure { e ->
@@ -62,59 +68,73 @@ class MembershipViewModel(private val repository: AccountRepository) : ViewModel
                         else it.copy(isLoading = false, error = e.userMessage())
                     }
                 }
-            if (_uiState.value.phone.isBlank()) {
-                repository.getProfile().onSuccess { profile ->
-                    profile.phoneNumber?.let { phone -> _uiState.update { it.copy(phone = phone) } }
-                }
-            }
         }
     }
 
-    fun selectPlan(plan: MembershipPlan) = _uiState.update { it.copy(selectedPlan = plan) }
+    fun selectPlan(code: String) = _uiState.update { it.copy(selectedPlan = code) }
 
-    fun updatePhone(phone: String) = _uiState.update { it.copy(phone = phone.filter { c -> c.isDigit() || c == '+' }.take(13)) }
+    fun updatePhone(phone: String) = _uiState.update { it.copy(phone = cleanPhoneInput(phone)) }
 
     fun pay() {
         val state = _uiState.value
-        if (!state.phoneValid || state.payment is PaymentPhase.Sending || state.payment is PaymentPhase.WaitingForPin) return
+        val plan = state.selectedOption ?: return
+        if (state.membership?.canBuyPlans != true || !state.isSeller || !state.phoneValid) return
+        if (state.payment.isBusy) return
         _uiState.update { it.copy(payment = PaymentPhase.Sending) }
         viewModelScope.launch {
-            repository.payWithMpesa(state.selectedPlan, state.phone)
+            repository.payWithMpesa(plan.code, state.phone)
                 .onSuccess { transactionId ->
                     _uiState.update { it.copy(payment = PaymentPhase.WaitingForPin) }
-                    poll(transactionId)
+                    pollJob?.cancel()
+                    pollJob = launch {
+                        val result = repository.awaitPayment(
+                            transactionId,
+                            "We didn't hear back from M-Pesa. If you paid, your plan will switch on shortly."
+                        )
+                        if (result is PaymentPhase.Succeeded) {
+                            repository.getMembership().onSuccess { m -> _uiState.update { it.copy(membership = m) } }
+                        }
+                        _uiState.update { it.copy(payment = result) }
+                    }
                 }
                 .onFailure { e -> _uiState.update { it.copy(payment = PaymentPhase.Failed(e.userMessage("Couldn't start the payment."))) } }
         }
     }
 
-    /** Checks every 3 s for up to ~2 minutes; M-Pesa prompts time out after about a minute. */
-    private fun poll(transactionId: Long) {
-        pollJob?.cancel()
-        pollJob = viewModelScope.launch {
-            repeat(40) {
-                delay(3_000)
-                val update = repository.getPaymentStatus(transactionId).getOrElse { e ->
-                    Log.w(TAG, "Status check failed", e)
-                    return@repeat
-                }
-                when (update.state) {
-                    PaymentState.PENDING -> Unit
-                    PaymentState.SUCCEEDED -> {
-                        _uiState.update { it.copy(payment = PaymentPhase.Succeeded(update.receipt)) }
+    fun payByCard() {
+        val state = _uiState.value
+        val plan = state.selectedOption ?: return
+        if (state.membership?.canBuyPlans != true || !state.isSeller || state.payment.isBusy) return
+        _uiState.update { it.copy(payment = PaymentPhase.Sending) }
+        viewModelScope.launch {
+            repository.startCardPayment(plan.code)
+                .onSuccess { checkout -> _uiState.update { it.copy(payment = PaymentPhase.CardSheet(checkout)) } }
+                .onFailure { e -> _uiState.update { it.copy(payment = PaymentPhase.Failed(e.userMessage("Couldn't start the card payment."))) } }
+        }
+    }
+
+    fun cardSheetPresented() = _uiState.update { s ->
+        (s.payment as? PaymentPhase.CardSheet)?.let { s.copy(payment = it.copy(presented = true)) } ?: s
+    }
+
+    fun onCardOutcome(outcome: CardSheetOutcome) {
+        val transactionId = (_uiState.value.payment as? PaymentPhase.CardSheet)?.checkout?.transactionId ?: return
+        when (outcome) {
+            CardSheetOutcome.Canceled -> _uiState.update { it.copy(payment = PaymentPhase.Idle) }
+            is CardSheetOutcome.Failed -> _uiState.update { it.copy(payment = PaymentPhase.Failed(outcome.message)) }
+            CardSheetOutcome.Completed -> {
+                _uiState.update { it.copy(payment = PaymentPhase.ConfirmingCard(transactionId)) }
+                pollJob?.cancel()
+                pollJob = viewModelScope.launch {
+                    val result = repository.awaitPayment(
+                        transactionId,
+                        "Your card payment is still being confirmed. Your plan will switch on shortly."
+                    )
+                    if (result is PaymentPhase.Succeeded) {
                         repository.getMembership().onSuccess { m -> _uiState.update { it.copy(membership = m) } }
-                        return@launch
                     }
-                    PaymentState.FAILED, PaymentState.EXPIRED -> {
-                        _uiState.update {
-                            it.copy(payment = PaymentPhase.Failed(update.failureReason ?: "The payment didn't go through. You haven't been charged."))
-                        }
-                        return@launch
-                    }
+                    _uiState.update { it.copy(payment = result) }
                 }
-            }
-            _uiState.update {
-                it.copy(payment = PaymentPhase.Failed("We didn't hear back from M-Pesa. If you paid, your membership will appear shortly."))
             }
         }
     }
@@ -126,7 +146,6 @@ class MembershipViewModel(private val repository: AccountRepository) : ViewModel
 
     fun resetPayment() = _uiState.update { it.copy(payment = PaymentPhase.Idle) }
 
-    private companion object {
-        const val TAG = "MembershipViewModel"
-    }
+    /** Clears the pick after a purchase, so the screen shows the new current plan. */
+    fun finish() = _uiState.update { it.copy(payment = PaymentPhase.Idle, selectedPlan = null) }
 }

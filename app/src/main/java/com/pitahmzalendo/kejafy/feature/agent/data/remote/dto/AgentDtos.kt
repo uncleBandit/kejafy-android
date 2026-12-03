@@ -15,6 +15,7 @@ data class UploadDto(
 )
 
 data class AgentApplicationRequestDto(
+    val sellerType: String,
     val idNumber: String,
     val idDocumentFrontUrl: String,
     val idDocumentBackUrl: String?,
@@ -24,6 +25,7 @@ data class AgentApplicationRequestDto(
 data class AgentApplicationDto(
     val id: Long,
     val applicantName: String?,
+    val sellerType: String? = null,
     val idNumber: String?,
     val idDocumentFrontUrl: String?,
     val idDocumentBackUrl: String?,
@@ -63,6 +65,8 @@ data class EnvironmentRequestDto(
 
 data class AgentListingDto(
     val id: Long,
+    /** The seller's user id. */
+    val agentId: Long? = null,
     val agentName: String?,
     val agentPhone: String?,
     val title: String,
@@ -79,6 +83,7 @@ data class AgentListingDto(
     val status: String,
     val rejectionReason: String?,
     val verified: Boolean,
+    val verificationLevel: String? = null,
     val flaggedForReview: Boolean,
     val viewCount: Long,
     val likeCount: Long,
@@ -86,5 +91,33 @@ data class AgentListingDto(
     val videos: List<ListingVideoDto>,
     val amenities: List<ListingAmenityDto>,
     val environmentProfile: EnvironmentProfileDto?,
+    val featured: Boolean = false,
+    /** Local date-time, e.g. 2027-01-09T14:03:00. */
+    val featuredUntil: String? = null,
     val updatedAt: String?
+)
+
+data class StrikeDto(
+    val id: Long,
+    val reason: String?,
+    val listingId: Long?,
+    val reportId: Long?,
+    val notes: String?,
+    val active: Boolean,
+    val createdAt: String?,
+    val expiresAt: String?,
+    val liftedAt: String?,
+    val liftReason: String?
+)
+
+data class SellerStandingDto(
+    val sellerId: Long,
+    val standing: String?,
+    val activeStrikes: Long,
+    val strikesUntilRestricted: Int,
+    val strikesUntilSuspended: Int,
+    val canSubmitListings: Boolean = true,
+    val canFeatureListings: Boolean = true,
+    val listingsVisible: Boolean = true,
+    val strikes: List<StrikeDto>?
 )

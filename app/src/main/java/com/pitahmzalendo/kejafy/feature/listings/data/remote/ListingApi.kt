@@ -57,10 +57,39 @@ interface ListingApi {
     @POST("api/v1/listings/{id}/comments")
     suspend fun postComment(@Path("id") listingId: Long, @Body request: CreateCommentDto): CommentDto
 
+    /** The comment's author or an admin. */
+    @DELETE("api/v1/listings/{id}/comments/{commentId}")
+    suspend fun deleteComment(@Path("id") listingId: Long, @Path("commentId") commentId: Long): Response<Unit>
+
     @POST("api/v1/reports/listings/{id}")
     suspend fun reportListing(@Path("id") listingId: Long, @Body request: CreateReportDto): Response<Unit>
+
+    @POST("api/v1/reports/agents/{id}")
+    suspend fun reportAgent(@Path("id") agentId: Long, @Body request: CreateReportDto): Response<Unit>
+
+    @GET("api/v1/reports/mine")
+    suspend fun getMyReports(@Query("size") size: Int = 50): PageDto<MyReportDto>
+
+    /** Featured right now (paid promotion), for the featured strip. */
+    @GET("api/v1/feed/featured")
+    suspend fun getFeatured(@Query("size") size: Int = 10): PageDto<ListingFeedItemDto>
 }
 
 data class CreateCommentDto(val body: String, val parentCommentId: Long?)
 
 data class CreateReportDto(val reason: String, val details: String?)
+
+data class MyReportDto(
+    val id: Long,
+    val targetType: String?,
+    val reportedListingId: Long?,
+    val reportedListingTitle: String?,
+    val reportedAgentId: Long?,
+    val reportedAgentName: String?,
+    val reason: String?,
+    val details: String?,
+    val status: String?,
+    val resolutionNotes: String?,
+    val createdAt: String?,
+    val reviewedAt: String?
+)

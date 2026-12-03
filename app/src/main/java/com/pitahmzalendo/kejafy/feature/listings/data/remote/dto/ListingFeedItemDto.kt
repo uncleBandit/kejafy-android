@@ -22,5 +22,10 @@ data class ListingFeedItemDto(
     val neighbourhood: String?,
     val latitude: Double?,
     val longitude: Double?,
-    val distanceKm: Double?
+    val distanceKm: Double?,
+    /** Paid promotion running now; the feed lists these first. */
+    val featured: Boolean = false,
+    /** Checked by the KejaFy team; earned, never bought. */
+    val verified: Boolean = false,
+    val verificationLevel: String? = null
 )

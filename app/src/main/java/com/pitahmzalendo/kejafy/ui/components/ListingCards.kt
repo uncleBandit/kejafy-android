@@ -67,6 +67,8 @@ fun ListingResultCard(
         ) {
             listing.thumbnail?.let { AsyncImage(it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
             Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listing.verification?.let { VerifiedBadge(it) }
+                if (listing.isFeatured) FeaturedPill()
                 if (!listing.isLocked) {
                     Pill(if (listing.listingType == ListingType.RENT) "For rent" else "For sale")
                     Pill(listing.propertyType.label())
@@ -107,7 +109,7 @@ fun ListingResultCard(
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (listing.isLocked) "Members-only home" else listing.title,
+                    if (listing.isLocked) "Sign in to see this home" else listing.title,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -188,12 +190,18 @@ fun CompactListingCard(listing: PropertyListing, onClick: () -> Unit, modifier: 
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                if (listing.isLocked) "Members-only home" else listing.title,
+                if (listing.isLocked) "Sign in to see this home" else listing.title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            listing.verification?.let {
+                Text("✓ ${it.label}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = VerifiedBlue)
+            }
+            if (listing.isFeatured) {
+                Text("★ Featured", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color(0xFF9A5B00))
+            }
             listing.distanceKm?.let {
                 Text("${formatKm(it)} away", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -204,6 +212,20 @@ fun CompactListingCard(listing: PropertyListing, onClick: () -> Unit, modifier: 
             )
         }
     }
+}
+
+@Composable
+private fun FeaturedPill() {
+    Text(
+        "★ Featured",
+        color = Color(0xFF0B1B1E),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(KejaAmber)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    )
 }
 
 @Composable

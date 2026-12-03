@@ -132,13 +132,13 @@ private fun SavedCard(listing: SavedListing, onClick: () -> Unit, onRemove: () -
                 ) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = KejaAmber, modifier = Modifier.size(12.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Members only", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                    Text("Tap for details", color = Color.White, style = MaterialTheme.typography.labelSmall)
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            listing.title ?: "Members-only home",
+            listing.title ?: "Home on KejaFy",
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,

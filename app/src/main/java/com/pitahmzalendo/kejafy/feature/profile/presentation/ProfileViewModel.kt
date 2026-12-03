@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pitahmzalendo.kejafy.core.auth.AuthRepository
+import com.pitahmzalendo.kejafy.core.auth.UserRole
 import com.pitahmzalendo.kejafy.feature.profile.domain.AccountRepository
 import com.pitahmzalendo.kejafy.feature.profile.domain.Membership
 import com.pitahmzalendo.kejafy.feature.profile.domain.UserProfile
@@ -41,7 +42,12 @@ class ProfileViewModel(
             accountRepository.getProfile()
                 .onSuccess { user ->
                     _uiState.update { it.copy(isLoading = false, user = user) }
-                    accountRepository.getMembership().onSuccess { m -> _uiState.update { it.copy(membership = m) } }
+                    // Only sellers have a plan; home seekers are free.
+                    if (user.role == UserRole.AGENT) {
+                        accountRepository.getMembership().onSuccess { m -> _uiState.update { it.copy(membership = m) } }
+                    } else {
+                        _uiState.update { it.copy(membership = null) }
+                    }
                 }
                 .onFailure { error ->
                     if (error is HttpException && error.code() == 401) {

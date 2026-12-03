@@ -1,5 +1,12 @@
 package com.pitahmzalendo.kejafy.feature.messaging.presentation
 
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ReportReason
+import com.pitahmzalendo.kejafy.ui.components.SellerReportReasons
+import com.pitahmzalendo.kejafy.ui.components.ReportDialog
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,8 +35,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.HomeWork
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,13 +53,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pitahmzalendo.kejafy.feature.messaging.domain.model.Message
-import com.pitahmzalendo.kejafy.ui.theme.KejaAmber
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -67,10 +70,22 @@ fun ChatScreen(
     onSendMessage: (Long, String) -> Unit,
     onBackClick: () -> Unit,
     onListingClick: (Long) -> Unit,
-    onMembershipClick: () -> Unit,
     onMessageShown: () -> Unit,
+    onReport: (ReportReason, String?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
+    if (reporting) {
+        ReportDialog(
+            title = "Report ${state.conversation?.otherParticipantName ?: "this seller"}",
+            reasons = SellerReportReasons,
+            onDismiss = { reporting = false }
+        ) { reason, details ->
+            reporting = false
+            onReport(reason, details)
+        }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(state.message) { state.message?.let { snackbarHostState.showSnackbar(it); onMessageShown() } }
     var draft by rememberSaveable(conversationId) { mutableStateOf("") }
@@ -119,6 +134,21 @@ fun ChatScreen(
                         }
                     }
                 }
+                if (state.conversation?.otherParticipantId != null) {
+                    Box {
+                        Box(
+                            Modifier.size(40.dp).clip(CircleShape).clickable { menuOpen = true },
+                            contentAlignment = Alignment.Center
+                        ) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Report seller") },
+                                leadingIcon = { Icon(Icons.Rounded.Flag, contentDescription = null) },
+                                onClick = { menuOpen = false; reporting = true }
+                            )
+                        }
+                    }
+                }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outline))
 
@@ -151,62 +181,44 @@ fun ChatScreen(
                 }
             }
 
-            // Composer, or the renewal prompt
-            if (state.needsMembership) {
-                Column(
+            // Composer
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it.take(2000) },
+                    placeholder = { Text("Message") },
+                    maxLines = 5,
+                    shape = RoundedCornerShape(24.dp),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedContainerColor = MaterialTheme.colorScheme.background,
+                        focusedContainerColor = MaterialTheme.colorScheme.background
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Box(
                     Modifier
-                        .fillMaxWidth()
-                        .background(KejaAmber.copy(alpha = 0.14f))
-                        .padding(16.dp)
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(if (draft.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(enabled = draft.isNotBlank()) {
+                            onSendMessage(conversationId, draft)
+                            draft = ""
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("Your membership has ended", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                    Text("Renew to keep chatting with agents.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick = onMembershipClick, shape = RoundedCornerShape(14.dp)) {
-                        Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Renew membership", fontWeight = FontWeight.Bold)
-                    }
-                }
-            } else {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    OutlinedTextField(
-                        value = draft,
-                        onValueChange = { draft = it.take(2000) },
-                        placeholder = { Text("Message") },
-                        maxLines = 5,
-                        shape = RoundedCornerShape(24.dp),
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedContainerColor = MaterialTheme.colorScheme.background,
-                            focusedContainerColor = MaterialTheme.colorScheme.background
-                        ),
-                        modifier = Modifier.weight(1f)
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = "Send",
+                        tint = if (draft.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Box(
-                        Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(if (draft.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable(enabled = draft.isNotBlank()) {
-                                onSendMessage(conversationId, draft)
-                                draft = ""
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Send",
-                            tint = if (draft.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
             }
         }

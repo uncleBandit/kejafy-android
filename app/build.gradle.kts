@@ -95,6 +95,9 @@ dependencies {
 
     // Images (video thumbnails, photos)
     implementation(libs.coil.compose)
+
+    // Card payments (Stripe PaymentSheet)
+    implementation(libs.stripe.paymentsheet)
     implementation(libs.coil.network.okhttp)
 
     // Media3

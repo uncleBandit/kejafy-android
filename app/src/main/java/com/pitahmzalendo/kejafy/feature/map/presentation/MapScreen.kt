@@ -217,7 +217,7 @@ private fun ResultsHeader(state: MapUiState, onUnlockClick: () -> Unit, modifier
             ) {
                 Icon(Icons.Rounded.Lock, contentDescription = null, tint = KejaAmber, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(3.dp))
-                Text("Pins for members", style = MaterialTheme.typography.labelMedium, color = Color(0xFF9A5B00))
+                Text("Sign in for ${state.lockedCount} more ${if (state.lockedCount == 1) "pin" else "pins"}", style = MaterialTheme.typography.labelMedium, color = Color(0xFF9A5B00))
             }
         }
     }

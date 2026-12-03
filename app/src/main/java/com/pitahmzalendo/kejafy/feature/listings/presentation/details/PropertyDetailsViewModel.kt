@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.listings.presentation.details
 
+import com.pitahmzalendo.kejafy.feature.admin.domain.AdminRepository
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,7 +26,8 @@ class PropertyDetailsViewModel(
     private val getListingUseCase: GetListingUseCase,
     private val getListingCommentsUseCase: GetListingCommentsUseCase,
     private val startConversationUseCase: StartConversationUseCase,
-    private val listingRepository: ListingRepository
+    private val listingRepository: ListingRepository,
+    private val adminRepository: AdminRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PropertyDetailsUiState())
@@ -76,13 +78,30 @@ class PropertyDetailsViewModel(
                 }
                 .onFailure { error ->
                     Log.w(TAG, "Couldn't start chat for ${listing.id}", error)
-                    val message = if (error is HttpException && error.code() == 403) {
-                        "Chatting with agents needs an active subscription."
-                    } else {
-                        "Couldn't start the chat. Please try again."
-                    }
+                    val message = error.userMessage("Couldn't start the chat. Please try again.")
                     _uiState.update { it.copy(isStartingChat = false, message = message) }
                 }
+        }
+    }
+
+    /** Admin only: feature the listing for free for [days], or stop featuring it when null. */
+    fun setFeatured(days: Int?) {
+        val listing = _uiState.value.listing ?: return
+        if (_uiState.value.isUpdatingFeature) return
+        _uiState.update { it.copy(isUpdatingFeature = true) }
+        viewModelScope.launch {
+            val result = if (days == null) adminRepository.unfeatureListing(listing.id) else adminRepository.featureListing(listing.id, days)
+            result
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            isUpdatingFeature = false,
+                            listing = it.listing?.copy(isFeatured = days != null),
+                            message = if (days == null) "No longer featured." else "Featured for $days more ${if (days == 1) "day" else "days"}."
+                        )
+                    }
+                }
+                .onFailure { e -> _uiState.update { it.copy(isUpdatingFeature = false, message = e.userMessage("Couldn't update featuring.")) } }
         }
     }
 
@@ -118,10 +137,29 @@ class PropertyDetailsViewModel(
                     }
                 }
                 .onFailure { e ->
-                    val message = if (e is HttpException && e.code() == 403) "Asking questions is for members. Join to ask the agent directly."
-                    else e.userMessage("Couldn't post that. Please try again.")
+                    val message = e.userMessage("Couldn't post that. Please try again.")
                     _uiState.update { it.copy(isPostingComment = false, message = message) }
                 }
+        }
+    }
+
+    fun deleteComment(comment: ListingComment) {
+        val listing = _uiState.value.listing ?: return
+        viewModelScope.launch {
+            listingRepository.deleteComment(listing.id, comment.id)
+                .onSuccess {
+                    _uiState.update { s ->
+                        // Replies go with their question: they'd have nothing to hang under.
+                        val removed = s.comments.filter { it.id == comment.id || it.parentId == comment.id }
+                        s.copy(
+                            comments = s.comments - removed.toSet(),
+                            replyingTo = s.replyingTo?.takeUnless { r -> removed.any { it.id == r.id } },
+                            listing = s.listing?.let { l -> l.copy(commentCount = (l.commentCount - 1).coerceAtLeast(0)) },
+                            message = "Comment deleted."
+                        )
+                    }
+                }
+                .onFailure { e -> showMessage(e.userMessage("Couldn't delete that comment.")) }
         }
     }
 

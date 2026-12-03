@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.reels.presentation.components
 
+import com.pitahmzalendo.kejafy.ui.components.VerifiedBadge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -126,6 +127,8 @@ fun ReelOverlay(
 @Composable
 private fun TagRow(reel: PropertyReel) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        reel.verification?.let { VerifiedBadge(it) }
+        if (reel.isFeatured) FeaturedTag()
         reel.listingType?.let { GlassTag(if (it == ListingType.RENT) "For rent" else "For sale") }
         reel.propertyType?.let { GlassTag(it.label()) }
         reel.distanceKm?.let { GlassTag("${formatKm(it)} away", Icons.Rounded.NearMe) }
@@ -193,10 +196,10 @@ private fun LockedDetails(isSignedIn: Boolean, onUnlockClick: () -> Unit) {
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("Price & location locked", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(if (isSignedIn) "Details not loaded" else "See the price, free", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (isSignedIn) "Subscribe to see the price, exact pin and agent."
-                else "Sign in to see the price, exact pin and agent.",
+                if (isSignedIn) "Refresh to see the price, exact pin and seller."
+                else "Sign in to see the price, exact pin and seller. No subscription needed.",
                 color = Color.White.copy(alpha = 0.72f),
                 fontSize = 12.sp,
                 lineHeight = 16.sp
@@ -209,7 +212,7 @@ private fun LockedDetails(isSignedIn: Boolean, onUnlockClick: () -> Unit) {
             contentPadding = ButtonDefaults.TextButtonContentPadding,
             modifier = Modifier.height(36.dp)
         ) {
-            Text(if (isSignedIn) "Unlock" else "Sign in", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(if (isSignedIn) "Refresh" else "Sign in", fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -246,6 +249,21 @@ private fun DetailsLink(onClick: () -> Unit) {
         Spacer(Modifier.width(4.dp))
         Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
     }
+}
+
+/** Paid promotion: the listing sits at the top of the feed. */
+@Composable
+private fun FeaturedTag() {
+    Text(
+        "★ Featured",
+        color = KejaInk,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(KejaAmber)
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    )
 }
 
 @Composable

@@ -3,6 +3,7 @@ package com.pitahmzalendo.kejafy.feature.listings.domain.model
 /** A question or answer under a listing. [parentId] is set on replies. */
 data class ListingComment(
     val id: Long,
+    val authorId: Long?,
     val authorName: String,
     val authorAvatarUrl: String?,
     val body: String,

@@ -14,11 +14,23 @@ sealed class Screen(val route: String) {
     object EditProfile : Screen("profile/edit")
     object AgentHub : Screen("agent")
     object Admin : Screen("admin")
+    object AdminBilling : Screen("admin/billing")
+    object MyReports : Screen("profile/reports")
+    object AdminListingTools : Screen("admin/listing-tools/{listingId}") {
+        fun createRoute(listingId: Long) = "admin/listing-tools/$listingId"
+    }
+    object AdminSellerStanding : Screen("admin/seller/{sellerId}?name={name}") {
+        fun createRoute(sellerId: Long, name: String?) =
+            "admin/seller/$sellerId" + (name?.let { "?name=${android.net.Uri.encode(it)}" } ?: "")
+    }
     object AdminApplication : Screen("admin/application/{applicationId}") {
         fun createRoute(applicationId: Long) = "admin/application/$applicationId"
     }
     object AdminListing : Screen("admin/listing/{listingId}") {
         fun createRoute(listingId: Long) = "admin/listing/$listingId"
+    }
+    object FeatureListing : Screen("agent/feature/{listingId}") {
+        fun createRoute(listingId: Long) = "agent/feature/$listingId"
     }
     object ListingEditor : Screen("agent/listing/{listingId}") {
         /** 0 starts a new listing. */
