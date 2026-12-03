@@ -70,6 +70,7 @@ fun ProfileScreen(
     onAdminBillingClick: () -> Unit,
     onMembershipClick: () -> Unit,
     onMyReportsClick: () -> Unit,
+    onHomePreferencesClick: () -> Unit,
     onEditProfileClick: () -> Unit,
     onComingSoon: (String) -> Unit,
     onMessageShown: () -> Unit,
@@ -112,9 +113,7 @@ fun ProfileScreen(
             Spacer(Modifier.height(24.dp))
             SectionLabel("Your KejaFy")
             MenuCard {
-                MenuRow(Icons.Rounded.Tune, "Home preferences", "Area, type and budget") {
-                    onComingSoon("Editing preferences is coming soon.")
-                }
+                MenuRow(Icons.Rounded.Tune, "Home preferences", "Area, type and budget", onClick = onHomePreferencesClick)
                 val isSeller = state.user?.role == UserRole.AGENT || state.user?.role == UserRole.ADMIN
                 MenuRow(
                     Icons.Rounded.Storefront,

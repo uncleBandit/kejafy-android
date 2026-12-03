@@ -1,5 +1,7 @@
 package com.pitahmzalendo.kejafy.feature.listings.presentation.search
 
+import com.pitahmzalendo.kejafy.feature.profile.domain.HomePreferences
+import com.pitahmzalendo.kejafy.feature.profile.domain.AccountRepository
 import com.pitahmzalendo.kejafy.feature.listings.domain.repository.ListingRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,7 +18,9 @@ import kotlinx.coroutines.launch
 
 class SearchViewModel(
     private val searchListingsUseCase: SearchListingsUseCase,
-    private val listingRepository: ListingRepository
+    private val listingRepository: ListingRepository,
+    private val accountRepository: AccountRepository,
+    private val isSignedIn: () -> Boolean
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SearchUiState())
@@ -29,8 +33,32 @@ class SearchViewModel(
     fun start() {
         if (started) return
         started = true
-        search(debounce = false)
         loadFeatured()
+        if (!isSignedIn()) {
+            search(debounce = false)
+            return
+        }
+        viewModelScope.launch {
+            // Start from what the user said they want; fall back to newest if it can't load.
+            accountRepository.getHomePreferences().getOrNull()
+                ?.takeIf { it.saved && !it.isEmpty }
+                ?.let(::setPreferences)
+            search(debounce = false)
+        }
+    }
+
+    /** Switches Explore to [preferences], e.g. right after they're edited. */
+    fun applyPreferences(preferences: HomePreferences) {
+        setPreferences(preferences)
+        if (started) search(debounce = false)
+    }
+
+    private fun setPreferences(preferences: HomePreferences) = _uiState.update {
+        it.copy(
+            filters = preferences.toFilters(),
+            query = preferences.neighbourhood.orEmpty(),
+            fromPreferences = !preferences.isEmpty
+        )
     }
 
     private fun loadFeatured() {
@@ -41,12 +69,12 @@ class SearchViewModel(
     }
 
     fun onQueryChange(query: String) {
-        _uiState.update { it.copy(query = query) }
+        _uiState.update { it.copy(query = query, fromPreferences = false) }
         search(debounce = true)
     }
 
     fun onFiltersChange(filters: ListingFilters) {
-        _uiState.update { it.copy(filters = filters) }
+        _uiState.update { it.copy(filters = filters, fromPreferences = false) }
         search(debounce = false)
     }
 

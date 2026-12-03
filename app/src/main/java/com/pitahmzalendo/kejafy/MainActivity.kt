@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy
 
+import com.pitahmzalendo.kejafy.feature.profile.presentation.HomePreferencesViewModel
 import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminSellerStandingViewModel
 import com.pitahmzalendo.kejafy.feature.profile.presentation.MyReportsViewModel
 import android.os.Bundle
@@ -166,7 +167,7 @@ class MainActivity : ComponentActivity() {
                     val onboardingViewModel: OnboardingViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return OnboardingViewModel(completeOnboardingUseCase) as T
+                                return OnboardingViewModel(completeOnboardingUseCase, accountRepo, authRepo::isSignedIn) as T
                             }
                         }
                     )
@@ -206,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     val searchViewModel: SearchViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return SearchViewModel(searchListingsUseCase, listingRepo) as T
+                                return SearchViewModel(searchListingsUseCase, listingRepo, accountRepo, authRepo::isSignedIn) as T
                             }
                         }
                     )
@@ -283,6 +284,14 @@ class MainActivity : ComponentActivity() {
                         }
                     )
 
+                    val homePreferencesViewModel: HomePreferencesViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return HomePreferencesViewModel(accountRepo) as T
+                            }
+                        }
+                    )
+
                     val myReportsViewModel: MyReportsViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -353,6 +362,7 @@ class MainActivity : ComponentActivity() {
                                 featureListingViewModel = featureListingViewModel,
                                 adminListingToolsViewModel = adminListingToolsViewModel,
                                 myReportsViewModel = myReportsViewModel,
+                                homePreferencesViewModel = homePreferencesViewModel,
                                 adminSellerStandingViewModel = adminSellerStandingViewModel,
                                 membershipViewModel = membershipViewModel,
                                 editProfileViewModel = editProfileViewModel,
