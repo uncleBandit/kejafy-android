@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.agent.presentation
 
+import com.pitahmzalendo.kejafy.feature.agent.domain.model.AccountStanding
 import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -12,8 +13,11 @@ import com.pitahmzalendo.kejafy.feature.agent.data.MediaTools
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.AgentListing
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.ApplicationStatus
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.ListingStatus
+import com.pitahmzalendo.kejafy.feature.agent.domain.model.SellerType
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.UploadPurpose
 import com.pitahmzalendo.kejafy.feature.agent.domain.repository.AgentRepository
+import com.pitahmzalendo.kejafy.feature.profile.domain.AccountRepository
+import com.pitahmzalendo.kejafy.feature.profile.domain.Membership
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +33,13 @@ sealed interface AgentHubContent {
     data object UnderReview : AgentHubContent
     /** Approved, but this sign-in still carries the old role until the user signs in again. */
     data object ApprovedSignInAgain : AgentHubContent
-    data class Dashboard(val listings: List<AgentListing>) : AgentHubContent
+    /** [membership] is null for admins (no plan) or if it couldn't load; the plan card is hidden then. */
+    /** [standing] is null for admins, or if it couldn't load. */
+    data class Dashboard(
+        val listings: List<AgentListing>,
+        val membership: Membership?,
+        val standing: AccountStanding? = null
+    ) : AgentHubContent
 }
 
 enum class ListingFilter(val label: String, val statuses: Set<ListingStatus>?) {
@@ -41,12 +51,13 @@ enum class ListingFilter(val label: String, val statuses: Set<ListingStatus>?) {
 }
 
 data class ApplicationForm(
+    val sellerType: SellerType? = null,
     val idNumber: String = "",
     val idFront: Uri? = null,
     val idBack: Uri? = null,
     val selfie: Uri? = null
 ) {
-    val isComplete get() = idNumber.trim().length >= 6 && idFront != null && selfie != null
+    val isComplete get() = sellerType != null && idNumber.trim().length >= 6 && idFront != null && selfie != null
 }
 
 data class AgentHubUiState(
@@ -61,6 +72,7 @@ data class AgentHubUiState(
 class AgentHubViewModel(
     private val authRepository: AuthRepository,
     private val agentRepository: AgentRepository,
+    private val accountRepository: AccountRepository,
     private val mediaTools: MediaTools
 ) : ViewModel() {
 
@@ -83,8 +95,15 @@ class AgentHubViewModel(
                 return@launch
             }
             if (user.role == UserRole.AGENT || user.role == UserRole.ADMIN) {
+                // Admins don't buy plans, so only sellers get the plan card.
+                val membership = if (user.role == UserRole.AGENT) {
+                    accountRepository.getMembership().onFailure { Log.w(TAG, "Couldn't load the seller plan", it) }.getOrNull()
+                } else null
+                val standing = if (user.role == UserRole.AGENT) {
+                    agentRepository.getMyStanding().onFailure { Log.w(TAG, "Couldn't load account standing", it) }.getOrNull()
+                } else null
                 agentRepository.getMyListings()
-                    .onSuccess { listings -> _uiState.update { it.copy(content = AgentHubContent.Dashboard(listings)) } }
+                    .onSuccess { listings -> _uiState.update { it.copy(content = AgentHubContent.Dashboard(listings, membership, standing)) } }
                     .onFailure { error -> _uiState.update { it.copy(content = AgentHubContent.Error(error.userMessage())) } }
                 return@launch
             }
@@ -119,7 +138,7 @@ class AgentHubViewModel(
                 val back = form.idBack?.let { uploadPhoto(it, "ID back") }
                 val selfie = uploadPhoto(form.selfie!!, "selfie")
                 _uiState.update { it.copy(submitProgress = "Sending application…") }
-                agentRepository.apply(form.idNumber.trim(), front, back, selfie).getOrThrow()
+                agentRepository.apply(form.sellerType!!, form.idNumber.trim(), front, back, selfie).getOrThrow()
                 _uiState.update {
                     it.copy(isSubmitting = false, submitProgress = null, form = ApplicationForm(), content = AgentHubContent.UnderReview)
                 }

@@ -2,6 +2,7 @@ package com.pitahmzalendo.kejafy.feature.messaging.data.remote.dto
 
 data class ConversationResponseDto(
     val id: Long,
+    val otherParticipantId: Long?,
     val otherParticipantName: String,
     val otherParticipantAvatarUrl: String?,
     val originListingId: Long?,

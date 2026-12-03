@@ -1,5 +1,7 @@
 package com.pitahmzalendo.kejafy
 
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminSellerStandingViewModel
+import com.pitahmzalendo.kejafy.feature.profile.presentation.MyReportsViewModel
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import com.pitahmzalendo.kejafy.feature.admin.data.AdminRepositoryImpl
 import com.pitahmzalendo.kejafy.feature.admin.data.remote.AdminApi
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminBillingViewModel
 import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminViewModel
 import com.pitahmzalendo.kejafy.core.location.AndroidLocationTracker
 import com.pitahmzalendo.kejafy.feature.agent.data.MediaTools
@@ -32,6 +35,8 @@ import com.pitahmzalendo.kejafy.feature.agent.data.MediaUploader
 import com.pitahmzalendo.kejafy.feature.agent.data.remote.AgentApi
 import com.pitahmzalendo.kejafy.feature.agent.data.repository.AgentRepositoryImpl
 import com.pitahmzalendo.kejafy.feature.agent.presentation.AgentHubViewModel
+import com.pitahmzalendo.kejafy.feature.agent.presentation.FeatureListingViewModel
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminListingToolsViewModel
 import com.pitahmzalendo.kejafy.feature.agent.presentation.ListingEditorViewModel
 import com.pitahmzalendo.kejafy.navigation.BottomBarSpace
 import com.pitahmzalendo.kejafy.navigation.KejafyBottomBar
@@ -127,9 +132,11 @@ class MainActivity : ComponentActivity() {
         val signInWithGoogleUseCase = SignInWithGoogleUseCase(authRepo)
 
         val accountRepo = AccountRepositoryImpl(KejafyNetworkClient.createService<AccountApi>())
+        val adminRepo = AdminRepositoryImpl(KejafyNetworkClient.createService<AdminApi>())
         val mediaTools = MediaTools(applicationContext)
         val agentApi = KejafyNetworkClient.createService<AgentApi>()
-        val agentRepo = AgentRepositoryImpl(agentApi, MediaUploader(agentApi, contentResolver))
+        val mediaUploader = MediaUploader(agentApi, contentResolver)
+        val agentRepo = AgentRepositoryImpl(agentApi, mediaUploader)
 
         val chatApi = KejafyNetworkClient.createService<ChatApi>()
         val chatRepo = ChatRepositoryImpl(chatApi)
@@ -183,7 +190,7 @@ class MainActivity : ComponentActivity() {
                     val propertyDetailsViewModel: PropertyDetailsViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return PropertyDetailsViewModel(getListingUseCase, getListingCommentsUseCase, startConversationUseCase, listingRepo) as T
+                                return PropertyDetailsViewModel(getListingUseCase, getListingCommentsUseCase, startConversationUseCase, listingRepo, adminRepo) as T
                             }
                         }
                     )
@@ -199,7 +206,7 @@ class MainActivity : ComponentActivity() {
                     val searchViewModel: SearchViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return SearchViewModel(searchListingsUseCase) as T
+                                return SearchViewModel(searchListingsUseCase, listingRepo) as T
                             }
                         }
                     )
@@ -215,7 +222,7 @@ class MainActivity : ComponentActivity() {
                     val chatViewModel: ChatViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return ChatViewModel(getConversationsUseCase, getMessagesUseCase, sendMessageUseCase) as T
+                                return ChatViewModel(getConversationsUseCase, getMessagesUseCase, sendMessageUseCase, listingRepo) as T
                             }
                         }
                     )
@@ -231,7 +238,7 @@ class MainActivity : ComponentActivity() {
                     val agentHubViewModel: AgentHubViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return AgentHubViewModel(authRepo, agentRepo, mediaTools) as T
+                                return AgentHubViewModel(authRepo, agentRepo, accountRepo, mediaTools) as T
                             }
                         }
                     )
@@ -247,7 +254,47 @@ class MainActivity : ComponentActivity() {
                     val adminViewModel: AdminViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                                return AdminViewModel(AdminRepositoryImpl(KejafyNetworkClient.createService<AdminApi>())) as T
+                                return AdminViewModel(adminRepo) as T
+                            }
+                        }
+                    )
+
+                    val featureListingViewModel: FeatureListingViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return FeatureListingViewModel(accountRepo, agentRepo) as T
+                            }
+                        }
+                    )
+
+                    val adminListingToolsViewModel: AdminListingToolsViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return AdminListingToolsViewModel(adminRepo, listingRepo, mediaUploader) as T
+                            }
+                        }
+                    )
+
+                    val adminSellerStandingViewModel: AdminSellerStandingViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return AdminSellerStandingViewModel(adminRepo) as T
+                            }
+                        }
+                    )
+
+                    val myReportsViewModel: MyReportsViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return MyReportsViewModel(listingRepo) as T
+                            }
+                        }
+                    )
+
+                    val adminBillingViewModel: AdminBillingViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return AdminBillingViewModel(adminRepo) as T
                             }
                         }
                     )
@@ -302,6 +349,11 @@ class MainActivity : ComponentActivity() {
                                 agentHubViewModel = agentHubViewModel,
                                 listingEditorViewModel = listingEditorViewModel,
                                 adminViewModel = adminViewModel,
+                                adminBillingViewModel = adminBillingViewModel,
+                                featureListingViewModel = featureListingViewModel,
+                                adminListingToolsViewModel = adminListingToolsViewModel,
+                                myReportsViewModel = myReportsViewModel,
+                                adminSellerStandingViewModel = adminSellerStandingViewModel,
                                 membershipViewModel = membershipViewModel,
                                 editProfileViewModel = editProfileViewModel,
                                 signOut = {

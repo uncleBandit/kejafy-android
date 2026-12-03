@@ -30,6 +30,12 @@ class MapViewModel(
         if (_uiState.value.searchedCenter == null) searchArea(NAIROBI, 15.0)
     }
 
+    /** Runs the last search again, e.g. after signing in, when the results come back with pins. */
+    fun refresh() {
+        val center = _uiState.value.searchedCenter ?: return
+        searchArea(center, _uiState.value.searchedRadiusKm)
+    }
+
     /** Listings within [radiusKm] of [center], nearest first. The backend caps the radius at 100 km. */
     fun searchArea(center: MapPoint, radiusKm: Double) {
         val radius = radiusKm.coerceIn(1.0, 100.0)

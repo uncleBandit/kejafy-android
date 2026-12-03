@@ -1,5 +1,9 @@
 package com.pitahmzalendo.kejafy.feature.agent.presentation
 
+import androidx.compose.material3.AlertDialog
+import com.pitahmzalendo.kejafy.feature.agent.domain.model.StandingLevel
+import com.pitahmzalendo.kejafy.feature.agent.domain.model.AccountStanding
+import com.pitahmzalendo.kejafy.ui.components.VerifiedBadge
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -45,10 +49,14 @@ import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -77,6 +85,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.AgentListing
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.ListingStatus
+import com.pitahmzalendo.kejafy.feature.agent.domain.model.SellerType
+import com.pitahmzalendo.kejafy.feature.profile.domain.Membership
+import com.pitahmzalendo.kejafy.feature.profile.presentation.formatInstant
 import com.pitahmzalendo.kejafy.ui.components.SignInRequired
 import com.pitahmzalendo.kejafy.ui.components.formatCount
 import com.pitahmzalendo.kejafy.ui.components.formatPrice
@@ -100,6 +111,8 @@ fun AgentHubScreen(
     onFilterChange: (ListingFilter) -> Unit,
     onNewListingClick: () -> Unit,
     onListingClick: (Long) -> Unit,
+    onPlansClick: () -> Unit,
+    onFeatureClick: (Long) -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -121,8 +134,8 @@ fun AgentHubScreen(
             TopBar(
                 title = when (content) {
                     is AgentHubContent.Dashboard -> "Your listings"
-                    is AgentHubContent.Apply -> "Become an agent"
-                    else -> "Agent"
+                    is AgentHubContent.Apply -> "Become a seller"
+                    else -> "Seller"
                 },
                 onBackClick = onBackClick
             )
@@ -131,7 +144,7 @@ fun AgentHubScreen(
                 AgentHubContent.SignInNeeded -> SignInRequired(
                     icon = Icons.Rounded.Storefront,
                     title = "List your property",
-                    body = "Sign in to apply as an agent and start listing homes.",
+                    body = "Sign in to apply as a seller and start listing homes. Your first listings are free.",
                     onSignInClick = onSignInClick
                 )
                 is AgentHubContent.Error -> StatusMessage(Icons.Rounded.CloudOff, "Something went wrong", content.message, "Try again", onRetry)
@@ -139,18 +152,18 @@ fun AgentHubScreen(
                 AgentHubContent.UnderReview -> StatusMessage(
                     Icons.Rounded.HourglassTop,
                     "Application under review",
-                    "Our team checks every agent's ID to keep KejaFy safe. This usually takes 1–2 working days.",
+                    "Our team checks every seller's ID to keep KejaFy safe. This usually takes 1–2 working days.",
                     "Check status",
                     onRetry
                 )
                 AgentHubContent.ApprovedSignInAgain -> StatusMessage(
                     Icons.Rounded.Verified,
                     "You're approved!",
-                    "Sign out and back in once to switch on your agent tools.",
+                    "Sign out and back in once to switch on your seller tools.",
                     "Sign in again",
                     onSignInAgainClick
                 )
-                is AgentHubContent.Dashboard -> Dashboard(content.listings, state.filter, onFilterChange, onListingClick)
+                is AgentHubContent.Dashboard -> Dashboard(content.listings, content.membership, content.standing, state.filter, onFilterChange, onListingClick, onPlansClick, onFeatureClick)
             }
         }
 
@@ -245,7 +258,8 @@ private fun ApplyContent(
             Spacer(Modifier.height(16.dp))
             Perk(Icons.Rounded.Videocam, "Post video tours straight from your phone")
             Perk(Icons.Rounded.Verified, "A verified badge buyers and renters trust")
-            Perk(Icons.Rounded.ChatBubble, "Chat with serious, subscribed clients")
+            Perk(Icons.Rounded.ChatBubble, "Chat directly with people looking for a home")
+            Perk(Icons.Rounded.WorkspacePremium, "Start free, then upgrade as you list more")
         }
 
         if (previousRejection != null) {
@@ -268,10 +282,19 @@ private fun ApplyContent(
         }
 
         Spacer(Modifier.height(24.dp))
+        Text("Who are you?", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SellerType.entries.forEach { type ->
+                SellerTypeOption(type, selected = form.sellerType == type) { onFormChange { it.copy(sellerType = type) } }
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
         Text("Verify your identity", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(4.dp))
         Text(
-            "We check every agent so clients know who they're dealing with.",
+            "We check every seller so clients know who they're dealing with.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -333,6 +356,31 @@ private fun ApplyContent(
 }
 
 @Composable
+private fun SellerTypeOption(type: SellerType, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+            .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(type.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            Text(type.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(
+            if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+        )
+    }
+}
+
+@Composable
 private fun Perk(icon: ImageVector, text: String) {
     Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = KejaMintBright, modifier = Modifier.size(18.dp))
@@ -390,15 +438,33 @@ private fun DocumentTile(label: String, required: Boolean, uri: Uri?, icon: Imag
 // ----------------------------------------------------------------------
 
 @Composable
-private fun Dashboard(listings: List<AgentListing>, filter: ListingFilter, onFilterChange: (ListingFilter) -> Unit, onListingClick: (Long) -> Unit) {
+private fun Dashboard(
+    listings: List<AgentListing>,
+    membership: Membership?,
+    standing: AccountStanding?,
+    filter: ListingFilter,
+    onFilterChange: (ListingFilter) -> Unit,
+    onListingClick: (Long) -> Unit,
+    onPlansClick: () -> Unit,
+    onFeatureClick: (Long) -> Unit
+) {
+    var showStanding by remember { mutableStateOf(false) }
+    if (showStanding && standing != null) StandingDialog(standing) { showStanding = false }
     if (listings.isEmpty()) {
-        StatusMessage(
-            Icons.Rounded.HomeWork,
-            "List your first property",
-            "Add the details, record a short video tour and send it for review. It goes live once approved.",
-            null,
-            null
-        )
+        Column(Modifier.fillMaxSize()) {
+            standing?.let { StandingBanner(it, { showStanding = true }, Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp)) }
+            membership?.let { PlanUsageCard(it, onPlansClick, Modifier.padding(horizontal = 20.dp)) }
+            Box(Modifier.weight(1f)) {
+                StatusMessage(
+                    Icons.Rounded.HomeWork,
+                    "List your first property",
+                    "Add the details, record a short video tour and send it for review. It goes live once approved." +
+                        (membership?.takeIf { !it.active && !it.freePeriodActive }?.let { " Your first ${it.freeListingLimit} listings are free." } ?: ""),
+                    null,
+                    null
+                )
+            }
+        }
         return
     }
     val shown = listings.filter { filter.statuses == null || it.status in filter.statuses }
@@ -408,6 +474,14 @@ private fun Dashboard(listings: List<AgentListing>, filter: ListingFilter, onFil
         modifier = Modifier.fillMaxSize()
     ) {
         item {
+            standing?.takeIf { it.level != StandingLevel.GOOD }?.let {
+                StandingBanner(it, { showStanding = true })
+                Spacer(Modifier.height(12.dp))
+            }
+            membership?.let {
+                PlanUsageCard(it, onPlansClick)
+                Spacer(Modifier.height(12.dp))
+            }
             StatsRow(listings)
             Spacer(Modifier.height(16.dp))
             Row(
@@ -441,7 +515,78 @@ private fun Dashboard(listings: List<AgentListing>, filter: ListingFilter, onFil
                 )
             }
         }
-        items(shown, key = { it.id }) { ListingCard(it) { onListingClick(it.id) } }
+        items(shown, key = { it.id }) { ListingCard(it, onFeatureClick = { onFeatureClick(it.id) }) { onListingClick(it.id) } }
+    }
+}
+
+/** The seller's plan and how many of its active-listing slots are used. */
+@Composable
+private fun PlanUsageCard(membership: Membership, onPlansClick: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(20.dp)
+    val warn = Color(0xFF9A5B00)
+    val limit = membership.listingLimit
+    val fraction = when {
+        limit == null -> 0f
+        limit > 0 -> (membership.activeListings.toFloat() / limit).coerceIn(0f, 1f)
+        else -> 1f
+    }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (membership.atLimit) KejaAmber.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface)
+            .border(1.dp, if (membership.atLimit) KejaAmber else MaterialTheme.colorScheme.outline, shape)
+            .clickable(onClick = onPlansClick)
+            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, tint = if (membership.atLimit) warn else MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (membership.freePeriodActive) "Free launch period" else "${membership.planLabel} plan",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    when {
+                        membership.freePeriodActive -> "List as many homes as you like until ${formatInstant(membership.freePeriodEndsAt) ?: "—"}"
+                        limit == null -> "${membership.activeListings} active listings · no limit"
+                        else -> "${membership.activeListings} of $limit active listings"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onPlansClick) {
+                Text(
+                    when {
+                        membership.freePeriodActive -> "Plans"
+                        membership.active -> "Manage"
+                        else -> "Upgrade"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+        if (limit != null) {
+            Spacer(Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { fraction },
+                color = if (membership.atLimit) KejaAmber else MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                modifier = Modifier.fillMaxWidth().padding(end = 8.dp).height(6.dp).clip(CircleShape)
+            )
+        }
+        if (membership.atLimit) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Limit reached. You can still save drafts; upgrade or archive a listing to submit another.",
+                style = MaterialTheme.typography.bodySmall,
+                color = warn,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+        }
     }
 }
 
@@ -473,7 +618,7 @@ private fun StatsRow(listings: List<AgentListing>) {
 }
 
 @Composable
-private fun ListingCard(listing: AgentListing, onClick: () -> Unit) {
+private fun ListingCard(listing: AgentListing, onFeatureClick: () -> Unit, onClick: () -> Unit) {
     val shape = RoundedCornerShape(22.dp)
     Row(
         Modifier
@@ -500,7 +645,25 @@ private fun ListingCard(listing: AgentListing, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            StatusBadge(listing.status)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusBadge(listing.status)
+                listing.verification?.let {
+                    Spacer(Modifier.width(6.dp))
+                    VerifiedBadge(it, solid = false)
+                }
+                if (listing.isFeatured) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "★ Featured",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF9A5B00),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(KejaAmber.copy(alpha = 0.18f))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
             Spacer(Modifier.height(6.dp))
             Text(listing.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(listing.neighbourhood, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -510,10 +673,23 @@ private fun ListingCard(listing: AgentListing, onClick: () -> Unit) {
             if (listing.status == ListingStatus.REJECTED && listing.rejectionReason != null) {
                 Text(listing.rejectionReason, style = MaterialTheme.typography.bodySmall, color = Danger, maxLines = 2, overflow = TextOverflow.Ellipsis)
             } else {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     MiniStat(Icons.Rounded.Visibility, listing.viewCount)
                     MiniStat(Icons.Rounded.Favorite, listing.likeCount)
                     MiniStat(Icons.Rounded.ChatBubble, listing.commentCount)
+                    if (listing.status == ListingStatus.PUBLISHED && !listing.flaggedForReview) {
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            if (listing.isFeatured) "Extend" else "★ Feature",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable(onClick = onFeatureClick)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
         }
@@ -585,4 +761,25 @@ private fun StatusMessage(icon: ImageVector, title: String, body: String, action
             }
         }
     }
+}
+
+@Composable
+private fun StandingDialog(standing: AccountStanding, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Account standing") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                StandingSummaryCard(standing)
+                Text(
+                    "Strikes come from upheld reports and misleading listings. Fix what the notes say; " +
+                        "if you think a strike is wrong, contact KejaFy support to appeal.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                standing.strikes.forEach { StrikeRow(it) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("Close") } }
+    )
 }

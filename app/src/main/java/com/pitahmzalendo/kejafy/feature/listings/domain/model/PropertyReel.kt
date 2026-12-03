@@ -27,5 +27,7 @@ data class PropertyReel(
     val commentCount: Long,
     val nearby: List<Amenity>,
     val environment: EnvironmentScore?,
-    val distanceKm: Double?
+    val distanceKm: Double?,
+    val isFeatured: Boolean = false,
+    val verification: VerificationLevel? = null
 )

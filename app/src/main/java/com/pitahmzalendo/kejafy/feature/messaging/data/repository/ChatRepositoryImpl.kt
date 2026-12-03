@@ -12,6 +12,7 @@ class ChatRepositoryImpl(private val api: ChatApi) : ChatRepository {
         api.getConversations().items.map { dto ->
             Conversation(
                 id = dto.id,
+                otherParticipantId = dto.otherParticipantId,
                 otherParticipantName = dto.otherParticipantName,
                 otherParticipantAvatarUrl = dto.otherParticipantAvatarUrl,
                 lastMessage = null, // Backend doesn't return body in list
@@ -50,6 +51,7 @@ class ChatRepositoryImpl(private val api: ChatApi) : ChatRepository {
         val dto = api.startConversation(listingId)
         Conversation(
             id = dto.id,
+            otherParticipantId = dto.otherParticipantId,
             otherParticipantName = dto.otherParticipantName,
             otherParticipantAvatarUrl = dto.otherParticipantAvatarUrl,
             lastMessage = null,

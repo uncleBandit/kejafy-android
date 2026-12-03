@@ -16,6 +16,8 @@ data class PropertyDetailsUiState(
     val replyingTo: ListingComment? = null,
     /** Bumped after a successful post so the input clears. */
     val postedCount: Int = 0,
+    /** An admin feature/unfeature call is in flight. */
+    val isUpdatingFeature: Boolean = false,
     /** One-off message for a snackbar, cleared once shown. */
     val message: String? = null
 )

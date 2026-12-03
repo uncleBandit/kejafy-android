@@ -1,5 +1,11 @@
 package com.pitahmzalendo.kejafy.navigation
 
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminSellerStandingViewModel
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminSellerStandingScreen
+import com.pitahmzalendo.kejafy.feature.profile.presentation.MyReportsViewModel
+import com.pitahmzalendo.kejafy.feature.profile.presentation.MyReportsScreen
+import androidx.compose.ui.platform.LocalUriHandler
+import com.pitahmzalendo.kejafy.core.auth.UserRole
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +23,12 @@ import com.pitahmzalendo.kejafy.feature.auth.presentation.OnboardingViewModel
 import com.pitahmzalendo.kejafy.feature.auth.presentation.SignInScreen
 import com.pitahmzalendo.kejafy.feature.auth.presentation.SignInViewModel
 import com.pitahmzalendo.kejafy.feature.profile.presentation.ProfileScreen
+import com.pitahmzalendo.kejafy.feature.agent.presentation.FeatureListingScreen
+import com.pitahmzalendo.kejafy.feature.agent.presentation.FeatureListingViewModel
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminBillingScreen
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminListingToolsScreen
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminListingToolsViewModel
+import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminBillingViewModel
 import com.pitahmzalendo.kejafy.feature.profile.presentation.MembershipScreen
 import com.pitahmzalendo.kejafy.feature.profile.presentation.MembershipViewModel
 import com.pitahmzalendo.kejafy.feature.profile.presentation.EditProfileScreen
@@ -67,6 +79,11 @@ fun KejafyNavHost(
     agentHubViewModel: AgentHubViewModel,
     listingEditorViewModel: ListingEditorViewModel,
     adminViewModel: AdminViewModel,
+    adminBillingViewModel: AdminBillingViewModel,
+    featureListingViewModel: FeatureListingViewModel,
+    adminListingToolsViewModel: AdminListingToolsViewModel,
+    myReportsViewModel: MyReportsViewModel,
+    adminSellerStandingViewModel: AdminSellerStandingViewModel,
     membershipViewModel: MembershipViewModel,
     editProfileViewModel: EditProfileViewModel,
     signOut: () -> Unit,
@@ -160,8 +177,9 @@ fun KejafyNavHost(
                 onViewPropertyClick = { propertyId ->
                     navController.navigate(Screen.PropertyDetails.createRoute(propertyId))
                 },
+                // Locked cards only reach guests now; a signed-in user seeing one has a stale feed.
                 onUnlockClick = {
-                    navController.navigate(if (isSignedIn()) Screen.Membership.route else Screen.Auth.route)
+                    if (isSignedIn()) reelFeedViewModel.loadFeed() else navController.navigate(Screen.Auth.route)
                 },
                 onFilterChange = reelFeedViewModel::setFilter,
                 onMapClick = { navController.navigate(Screen.Map.route) }
@@ -177,7 +195,7 @@ fun KejafyNavHost(
                 onSearchArea = mapViewModel::searchArea,
                 onLocateMe = mapViewModel::locateMe,
                 onListingClick = { propertyId -> navController.navigate(Screen.PropertyDetails.createRoute(propertyId)) },
-                onUnlockClick = { navController.navigate(if (isSignedIn()) Screen.Membership.route else Screen.Auth.route) },
+                onUnlockClick = { if (isSignedIn()) mapViewModel.refresh() else navController.navigate(Screen.Auth.route) },
                 onMessageShown = mapViewModel::messageShown
             )
         }
@@ -244,8 +262,8 @@ fun KejafyNavHost(
                 onSendMessage = chatViewModel::sendMessage,
                 onBackClick = { navController.popBackStack() },
                 onListingClick = { id -> navController.navigate(Screen.PropertyDetails.createRoute(id)) },
-                onMembershipClick = { navController.navigate(Screen.Membership.route) },
-                onMessageShown = chatViewModel::messageShown
+                onMessageShown = chatViewModel::messageShown,
+                onReport = chatViewModel::reportOtherParticipant
             )
         }
 
@@ -257,6 +275,9 @@ fun KejafyNavHost(
             val state by propertyDetailsViewModel.uiState.collectAsState()
             val detailsSavedIds by favoritesViewModel.savedIds.collectAsState()
             val signInState by signInViewModel.uiState.collectAsState()
+            val profileState by profileViewModel.uiState.collectAsState()
+            // The admin tools need the role, which the profile holds.
+            LaunchedEffect(Unit) { if (isSignedIn() && profileState.user == null) profileViewModel.refresh() }
 
             LaunchedEffect(propertyId) { propertyDetailsViewModel.loadListing(propertyId) }
             // Back from signing in: reload, since comments (and maybe more) are now visible.
@@ -274,7 +295,8 @@ fun KejafyNavHost(
                 isSignedIn = isSignedIn(),
                 onBackClick = { navController.popBackStack() },
                 onSignInClick = { navController.navigate(Screen.Auth.route) },
-                onUnlockClick = { navController.navigate(Screen.Membership.route) },
+                // Locked copies only reach guests now; signed in, just load the full listing.
+                onUnlockClick = { propertyDetailsViewModel.loadListing(propertyId, force = true) },
                 onChatClick = propertyDetailsViewModel::startChat,
                 onRetry = { propertyDetailsViewModel.loadListing(propertyId, force = true) },
                 onMessageShown = propertyDetailsViewModel::messageShown,
@@ -283,7 +305,12 @@ fun KejafyNavHost(
                 onLikeClick = { if (isSignedIn()) propertyDetailsViewModel.toggleLike() else navController.navigate(Screen.Auth.route) },
                 onReport = propertyDetailsViewModel::report,
                 onPostComment = propertyDetailsViewModel::postComment,
-                onReplyTo = propertyDetailsViewModel::replyTo
+                onReplyTo = propertyDetailsViewModel::replyTo,
+                isAdmin = isSignedIn() && profileState.user?.role == UserRole.ADMIN,
+                onSetFeatured = propertyDetailsViewModel::setFeatured,
+                onAdminToolsClick = { navController.navigate(Screen.AdminListingTools.createRoute(propertyId)) },
+                currentUserId = if (isSignedIn()) profileState.user?.id else null,
+                onDeleteComment = propertyDetailsViewModel::deleteComment
             )
         }
 
@@ -301,7 +328,9 @@ fun KejafyNavHost(
                 },
                 onAgentClick = { navController.navigate(Screen.AgentHub.route) },
                 onAdminClick = { navController.navigate(Screen.Admin.route) },
+                onAdminBillingClick = { navController.navigate(Screen.AdminBilling.route) },
                 onMembershipClick = { navController.navigate(Screen.Membership.route) },
+                onMyReportsClick = { navController.navigate(Screen.MyReports.route) },
                 onEditProfileClick = { navController.navigate(Screen.EditProfile.route) },
                 onComingSoon = profileViewModel::showMessage,
                 onMessageShown = profileViewModel::messageShown
@@ -328,7 +357,109 @@ fun KejafyNavHost(
                 onFilterChange = agentHubViewModel::setFilter,
                 onNewListingClick = { navController.navigate(Screen.ListingEditor.createRoute()) },
                 onListingClick = { id -> navController.navigate(Screen.ListingEditor.createRoute(id)) },
+                onPlansClick = { navController.navigate(Screen.Membership.route) },
+                onFeatureClick = { id -> navController.navigate(Screen.FeatureListing.createRoute(id)) },
                 onMessageShown = agentHubViewModel::messageShown
+            )
+        }
+
+        composable(Screen.MyReports.route) {
+            val state by myReportsViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { myReportsViewModel.load() }
+            MyReportsScreen(
+                state = state,
+                onBackClick = { navController.popBackStack() },
+                onRetry = myReportsViewModel::load,
+                onListingClick = { id -> navController.navigate(Screen.PropertyDetails.createRoute(id)) }
+            )
+        }
+
+        composable(
+            route = Screen.AdminSellerStanding.route,
+            arguments = listOf(
+                navArgument("sellerId") { type = NavType.LongType },
+                navArgument("name") { type = NavType.StringType; nullable = true; defaultValue = null }
+            )
+        ) { backStackEntry ->
+            val sellerId = backStackEntry.arguments?.getLong("sellerId") ?: 0L
+            val name = backStackEntry.arguments?.getString("name")
+            val state by adminSellerStandingViewModel.uiState.collectAsState()
+            LaunchedEffect(sellerId) { adminSellerStandingViewModel.start(sellerId) }
+            AdminSellerStandingScreen(
+                state = state,
+                sellerName = name,
+                onBackClick = { navController.popBackStack() },
+                onRetry = adminSellerStandingViewModel::load,
+                onOpen = adminSellerStandingViewModel::open,
+                onClose = adminSellerStandingViewModel::close,
+                onIssue = adminSellerStandingViewModel::issue,
+                onLift = adminSellerStandingViewModel::lift,
+                onMessageShown = adminSellerStandingViewModel::messageShown
+            )
+        }
+
+        composable(
+            route = Screen.AdminListingTools.route,
+            arguments = listOf(navArgument("listingId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val listingId = backStackEntry.arguments?.getLong("listingId") ?: 0L
+            val state by adminListingToolsViewModel.uiState.collectAsState()
+            val uriHandler = LocalUriHandler.current
+            LaunchedEffect(listingId) { adminListingToolsViewModel.start(listingId) }
+            LaunchedEffect(Unit) { adminListingToolsViewModel.openUrl.collect { runCatching { uriHandler.openUri(it) } } }
+            AdminListingToolsScreen(
+                state = state,
+                onBackClick = {
+                    if (state.isArchived) {
+                        // No longer public, so its details page would only show an error.
+                        navController.popBackStack(Screen.PropertyDetails.route, inclusive = true)
+                    } else {
+                        // The details screen shows the badge; refresh it on the way back.
+                        propertyDetailsViewModel.loadListing(listingId, force = true)
+                        navController.popBackStack()
+                    }
+                },
+                onRetry = adminListingToolsViewModel::load,
+                onOpen = adminListingToolsViewModel::open,
+                onClose = adminListingToolsViewModel::close,
+                onEditForm = adminListingToolsViewModel::editForm,
+                onAddDocument = adminListingToolsViewModel::addDocument,
+                onRemoveDocument = adminListingToolsViewModel::removeDocument,
+                onVerify = adminListingToolsViewModel::verify,
+                onRevoke = adminListingToolsViewModel::revoke,
+                onArchive = adminListingToolsViewModel::archive,
+                onEditRatings = adminListingToolsViewModel::editRatings,
+                onResetRatings = adminListingToolsViewModel::resetRatings,
+                onSaveRatings = adminListingToolsViewModel::saveRatings,
+                onOpenDocument = adminListingToolsViewModel::openDocument,
+                onMessageShown = adminListingToolsViewModel::messageShown,
+                onSellerStandingClick = { sellerId -> navController.navigate(Screen.AdminSellerStanding.createRoute(sellerId, null)) }
+            )
+        }
+
+        composable(
+            route = Screen.FeatureListing.route,
+            arguments = listOf(navArgument("listingId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val listingId = backStackEntry.arguments?.getLong("listingId") ?: 0L
+            val state by featureListingViewModel.uiState.collectAsState()
+            LaunchedEffect(listingId) { featureListingViewModel.load(listingId) }
+            FeatureListingScreen(
+                state = state,
+                onBackClick = { navController.popBackStack() },
+                onRetry = { featureListingViewModel.load(listingId) },
+                onSelect = featureListingViewModel::select,
+                onPhoneChange = featureListingViewModel::updatePhone,
+                onPay = featureListingViewModel::pay,
+                onCancelWaiting = featureListingViewModel::cancelWaiting,
+                onTryAgain = featureListingViewModel::resetPayment,
+                onPayByCard = featureListingViewModel::payByCard,
+                onCardSheetPresented = featureListingViewModel::cardSheetPresented,
+                onCardOutcome = featureListingViewModel::onCardOutcome,
+                onDone = {
+                    featureListingViewModel.resetPayment()
+                    navController.popBackStack()
+                }
             )
         }
 
@@ -355,6 +486,8 @@ fun KejafyNavHost(
                 onAddPlace = listingEditorViewModel::addNearbyPlace,
                 onRemovePlace = listingEditorViewModel::removeNearbyPlace,
                 onArchive = listingEditorViewModel::archive,
+                onSeePlans = { navController.navigate(Screen.Membership.route) },
+                onDismissLimitReached = listingEditorViewModel::dismissLimitReached,
                 onMessageShown = listingEditorViewModel::messageShown
             )
         }
@@ -370,7 +503,25 @@ fun KejafyNavHost(
                 onApplicationClick = { id -> navController.navigate(Screen.AdminApplication.createRoute(id)) },
                 onListingClick = { id -> navController.navigate(Screen.AdminListing.createRoute(id)) },
                 onResolveReport = adminViewModel::resolveReport,
+                onSellerStandingClick = { id, name -> navController.navigate(Screen.AdminSellerStanding.createRoute(id, name)) },
+                onBillingClick = { navController.navigate(Screen.AdminBilling.route) },
                 onMessageShown = adminViewModel::messageShown
+            )
+        }
+
+        composable(Screen.AdminBilling.route) {
+            val state by adminBillingViewModel.uiState.collectAsState()
+            LaunchedEffect(Unit) { adminBillingViewModel.load() }
+            AdminBillingScreen(
+                state = state,
+                onBackClick = { navController.popBackStack() },
+                onRetry = adminBillingViewModel::load,
+                onOpen = adminBillingViewModel::open,
+                onClose = adminBillingViewModel::close,
+                onSaveSettings = adminBillingViewModel::saveSettings,
+                onSavePlan = adminBillingViewModel::savePlan,
+                onSavePackage = adminBillingViewModel::savePackage,
+                onMessageShown = adminBillingViewModel::messageShown
             )
         }
 
@@ -403,7 +554,11 @@ fun KejafyNavHost(
                 canDecide = pending != null,
                 onBackClick = { navController.popBackStack() },
                 onApprove = { adminViewModel.approveListing(id); navController.popBackStack() },
-                onReject = { reason -> adminViewModel.rejectListing(id, reason); navController.popBackStack() }
+                onReject = { reason -> adminViewModel.rejectListing(id, reason); navController.popBackStack() },
+                onSellerStandingClick = { sellerId ->
+                    val name = (pending ?: state.queues.flaggedListings.firstOrNull { it.id == id })?.agentName
+                    navController.navigate(Screen.AdminSellerStanding.createRoute(sellerId, name))
+                }
             )
         }
 
@@ -414,16 +569,21 @@ fun KejafyNavHost(
                 state = state,
                 onBackClick = { navController.popBackStack() },
                 onSignInClick = { navController.navigate(Screen.Auth.route) },
+                onBecomeSellerClick = {
+                    navController.navigate(Screen.AgentHub.route) { popUpTo(Screen.Membership.route) { inclusive = true } }
+                },
                 onRetry = membershipViewModel::load,
                 onSelectPlan = membershipViewModel::selectPlan,
                 onPhoneChange = membershipViewModel::updatePhone,
                 onPay = membershipViewModel::pay,
                 onCancelWaiting = membershipViewModel::cancelWaiting,
                 onTryAgain = membershipViewModel::resetPayment,
+                onPayByCard = membershipViewModel::payByCard,
+                onCardSheetPresented = membershipViewModel::cardSheetPresented,
+                onCardOutcome = membershipViewModel::onCardOutcome,
                 onDone = {
-                    membershipViewModel.resetPayment()
-                    // Members see unlocked cards now.
-                    reelFeedViewModel.loadFeed()
+                    membershipViewModel.finish()
+                    // The profile's plan row shows the new plan; the dashboard reloads when shown.
                     profileViewModel.refresh()
                     navController.popBackStack()
                 }

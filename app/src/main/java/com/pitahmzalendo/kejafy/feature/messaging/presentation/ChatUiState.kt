@@ -16,7 +16,5 @@ data class ChatUiState(
     val messages: List<Message> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
-    /** Sending was refused because the customer's membership lapsed. */
-    val needsMembership: Boolean = false,
     val message: String? = null
 )

@@ -1,8 +1,9 @@
 package com.pitahmzalendo.kejafy.feature.messaging.presentation
 
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.ReportReason
+import com.pitahmzalendo.kejafy.feature.listings.domain.repository.ListingRepository
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.pitahmzalendo.kejafy.core.network.httpCode
 import com.pitahmzalendo.kejafy.core.network.userMessage
 import com.pitahmzalendo.kejafy.feature.messaging.domain.model.Message
 import com.pitahmzalendo.kejafy.feature.messaging.domain.usecase.GetConversationsUseCase
@@ -23,7 +24,8 @@ import java.util.Locale
 class ChatViewModel(
     private val getConversationsUseCase: GetConversationsUseCase,
     private val getMessagesUseCase: GetMessagesUseCase,
-    private val sendMessageUseCase: SendMessageUseCase
+    private val sendMessageUseCase: SendMessageUseCase,
+    private val listingRepository: ListingRepository
 ) : ViewModel() {
 
     private val _listState = MutableStateFlow(ConversationListUiState())
@@ -110,8 +112,7 @@ class ChatViewModel(
                     _chatState.update { s ->
                         s.copy(
                             messages = s.messages.filterNot { it.id == pending.id },
-                            needsMembership = e.httpCode == 403,
-                            message = if (e.httpCode == 403) null else e.userMessage("Message not sent. Please try again.")
+                            message = e.userMessage("Message not sent. Please try again.")
                         )
                     }
                 }
@@ -119,4 +120,14 @@ class ChatViewModel(
     }
 
     fun messageShown() = _chatState.update { it.copy(message = null) }
+
+    /** Reports the person on the other side of the open chat (sellers only, the backend checks). */
+    fun reportOtherParticipant(reason: ReportReason, details: String?) {
+        val otherId = _chatState.value.conversation?.otherParticipantId ?: return
+        viewModelScope.launch {
+            listingRepository.reportAgent(otherId, reason, details)
+                .onSuccess { _chatState.update { it.copy(message = "Thanks. Our team will look into it. Track it under Profile → My reports.") } }
+                .onFailure { e -> _chatState.update { it.copy(message = e.userMessage("Couldn't send the report.")) } }
+        }
+    }
 }

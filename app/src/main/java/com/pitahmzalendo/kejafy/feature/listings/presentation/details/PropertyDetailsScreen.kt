@@ -1,5 +1,8 @@
 package com.pitahmzalendo.kejafy.feature.listings.presentation.details
 
+import com.pitahmzalendo.kejafy.ui.components.ReportDialog
+import com.pitahmzalendo.kejafy.ui.components.VerifiedBlue
+import com.pitahmzalendo.kejafy.ui.components.VerifiedBadge
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -85,6 +88,7 @@ import androidx.core.net.toUri
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingType
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyListing
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.PropertyMedia
+import com.pitahmzalendo.kejafy.feature.listings.presentation.details.components.AdminFeatureCard
 import com.pitahmzalendo.kejafy.feature.listings.presentation.details.components.LivingHereSection
 import com.pitahmzalendo.kejafy.feature.listings.presentation.details.components.NearbySection
 import com.pitahmzalendo.kejafy.feature.listings.presentation.details.components.QuestionsSection
@@ -118,6 +122,11 @@ fun PropertyDetailsScreen(
     onReport: (ReportReason, String?) -> Unit,
     onPostComment: (String) -> Unit,
     onReplyTo: (ListingComment?) -> Unit,
+    isAdmin: Boolean = false,
+    onSetFeatured: (Int?) -> Unit = {},
+    onAdminToolsClick: () -> Unit = {},
+    currentUserId: Long? = null,
+    onDeleteComment: (ListingComment) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -148,7 +157,12 @@ fun PropertyDetailsScreen(
                 onLikeClick = onLikeClick,
                 onReport = onReport,
                 onPostComment = onPostComment,
-                onReplyTo = onReplyTo
+                onReplyTo = onReplyTo,
+                isAdmin = isAdmin,
+                onSetFeatured = onSetFeatured,
+                onAdminToolsClick = onAdminToolsClick,
+                currentUserId = currentUserId,
+                onDeleteComment = onDeleteComment
             )
             state.isLoading -> {
                 LightSystemBarIcons()
@@ -192,7 +206,12 @@ private fun Details(
     onLikeClick: () -> Unit,
     onReport: (ReportReason, String?) -> Unit,
     onPostComment: (String) -> Unit,
-    onReplyTo: (ListingComment?) -> Unit
+    onReplyTo: (ListingComment?) -> Unit,
+    isAdmin: Boolean,
+    onSetFeatured: (Int?) -> Unit,
+    onAdminToolsClick: () -> Unit,
+    currentUserId: Long?,
+    onDeleteComment: (ListingComment) -> Unit
 ) {
     val context = LocalContext.current
     var reporting by remember { mutableStateOf(false) }
@@ -235,6 +254,11 @@ private fun Details(
                     UnlockCard(isSignedIn, if (isSignedIn) onUnlockClick else onSignInClick)
                 }
 
+                if (isAdmin) {
+                    Spacer(Modifier.height(20.dp))
+                    AdminFeatureCard(listing.isFeatured, state.isUpdatingFeature, onSetFeatured, onAdminToolsClick)
+                }
+
                 listing.description?.takeIf { it.isNotBlank() }?.let {
                     Spacer(Modifier.height(28.dp))
                     About(it)
@@ -270,7 +294,9 @@ private fun Details(
                     postedCount = state.postedCount,
                     onPost = onPostComment,
                     onReplyTo = onReplyTo,
-                    onSignInClick = onSignInClick
+                    onSignInClick = onSignInClick,
+                    canDelete = { c -> isAdmin || (currentUserId != null && c.authorId == currentUserId) },
+                    onDelete = onDeleteComment
                 )
                 Spacer(Modifier.height(20.dp))
                 Row(
@@ -290,7 +316,7 @@ private fun Details(
         }
 
         TopBar(
-            title = if (collapsed) (if (listing.isLocked) "Members-only listing" else listing.title) else null,
+            title = if (collapsed) (if (listing.isLocked) "Home on KejaFy" else listing.title) else null,
             solid = collapsed,
             onBackClick = onBackClick,
             onShareClick = share,
@@ -301,7 +327,11 @@ private fun Details(
         )
 
         if (reporting) {
-            ReportDialog(onDismiss = { reporting = false }) { reason, details ->
+            ReportDialog(
+                title = "Report this listing",
+                reasons = ReportReason.entries.filter { it != ReportReason.IMPERSONATING_AGENT },
+                onDismiss = { reporting = false }
+            ) { reason, details ->
                 reporting = false
                 onReport(reason, details)
             }
@@ -469,9 +499,9 @@ private fun BottomBar(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = KejaAmber, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Price locked", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Price hidden", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 }
-                Text("Members only", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Free to see when you sign in", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 Text(formatPrice(listing.price), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
                 Text(
@@ -482,9 +512,10 @@ private fun BottomBar(
             }
         }
         val (label, action) = when {
-            listing.isLocked && !isSignedIn -> "Sign in to unlock" to onSignInClick
-            listing.isLocked -> "Unlock listing" to onUnlockClick
-            else -> "Chat with agent" to onChatClick
+            listing.isLocked && !isSignedIn -> "Sign in free" to onSignInClick
+            // Signed in but still showing a guest copy: load the full details.
+            listing.isLocked -> "Show details" to onUnlockClick
+            else -> "Chat with seller" to onChatClick
         }
         Button(
             onClick = action,
@@ -520,6 +551,12 @@ private fun Summary(listing: PropertyListing) {
             content = MaterialTheme.colorScheme.primary
         )
         Pill(listing.propertyType.label())
+        listing.verification?.let { VerifiedBadge(it) }
+        if (listing.isFeatured) Pill("★ Featured", container = KejaAmber.copy(alpha = 0.18f), content = Color(0xFF9A5B00))
+    }
+    listing.verification?.let {
+        Spacer(Modifier.height(8.dp))
+        Text(it.description, style = MaterialTheme.typography.bodySmall, color = VerifiedBlue)
     }
     Spacer(Modifier.height(12.dp))
     Text(listing.title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
@@ -553,13 +590,13 @@ private fun Summary(listing: PropertyListing) {
 
 @Composable
 private fun LockedSummary() {
-    Pill("Members only", container = KejaAmber.copy(alpha = 0.18f), content = Color(0xFF9A5B00))
+    Pill("Sign in to see details", container = KejaAmber.copy(alpha = 0.18f), content = Color(0xFF9A5B00))
     Spacer(Modifier.height(12.dp))
     Text("Take the tour first", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
     Spacer(Modifier.height(6.dp))
     Text(
         "Watch the video, check how the area scores and what's nearby. " +
-                "The price, exact location and agent are shared with members.",
+                "Sign in (it's free) to see the price, exact location and who's listing it.",
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -615,9 +652,9 @@ private fun UnlockCard(isSignedIn: Boolean, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(14.dp))
             Column {
-                Text("Unlock this home", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text("See the full listing, free", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Price · exact pin · chat with the agent",
+                    "Price · exact pin · chat with the seller",
                     color = Color.White.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -632,7 +669,7 @@ private fun UnlockCard(isSignedIn: Boolean, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .height(48.dp)
         ) {
-            Text(if (isSignedIn) "See membership" else "Sign in to continue", fontWeight = FontWeight.Bold)
+            Text(if (isSignedIn) "Show details" else "Sign in free", fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -690,7 +727,7 @@ private fun LocationSection(listing: PropertyListing, onOpenMaps: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    if (listing.isLocked) "Members see the exact pin and directions."
+                    if (listing.isLocked) "Sign in to see the exact pin and directions."
                     else "Get directions from where you are.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -745,46 +782,3 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
     }
 }
 
-@Composable
-private fun ReportDialog(onDismiss: () -> Unit, onSubmit: (ReportReason, String?) -> Unit) {
-    var reason by remember { mutableStateOf<ReportReason?>(null) }
-    var details by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Report this listing") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    "Reports are private. Never pay anyone before viewing a home in person.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                ReportReason.entries.filter { it != ReportReason.IMPERSONATING_AGENT }.forEach { option ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { reason = option }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(selected = reason == option, onClick = { reason = option })
-                        Text(option.label, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                OutlinedTextField(
-                    value = details,
-                    onValueChange = { details = it.take(1000) },
-                    label = { Text("What happened? (optional)") },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { reason?.let { onSubmit(it, details) } }, enabled = reason != null) { Text("Send report") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}

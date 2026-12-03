@@ -102,9 +102,23 @@ fun ListingEditorScreen(
     onAddPlace: (NearbyPlaceType, String, Double, Int?) -> Unit,
     onRemovePlace: (Long) -> Unit,
     onArchive: () -> Unit,
+    onSeePlans: () -> Unit,
+    onDismissLimitReached: () -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    state.limitReached?.let { reason ->
+        // The draft is saved; it just can't go to review until there's a free slot.
+        AlertDialog(
+            onDismissRequest = onDismissLimitReached,
+            title = { Text("Listing limit reached") },
+            text = { Text("$reason\n\nYour listing is saved as a draft, so nothing is lost.") },
+            confirmButton = {
+                Button(onClick = { onDismissLimitReached(); onSeePlans() }) { Text("See plans") }
+            },
+            dismissButton = { TextButton(onClick = onDismissLimitReached) { Text("Not now") } }
+        )
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -443,7 +457,7 @@ private fun LocationStep(state: ListingEditorUiState, onEdit: ((ListingEditorUiS
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted.values.any { it }) onUseLocation()
     }
-    StepTitle("Where is it?", "Only subscribers see the exact pin. Everyone else sees the area.")
+    StepTitle("Where is it?", "Signed-in users see the exact pin. Guests only see the area.")
 
     OutlinedTextField(
         value = state.neighbourhood,
@@ -655,23 +669,6 @@ private fun BigAction(icon: ImageVector, label: String, enabled: Boolean, modifi
     }
 }
 
-private data class RatingRow(
-    val label: String,
-    val low: String,
-    val high: String,
-    val get: (EnvironmentRatings) -> Int?,
-    val set: (EnvironmentRatings, Int?) -> EnvironmentRatings
-)
-
-private val ratingRows = listOf(
-    RatingRow("Security", "Poor", "Excellent", { it.security }, { r, v -> r.copy(security = v) }),
-    RatingRow("Noise", "Very quiet", "Very noisy", { it.noise }, { r, v -> r.copy(noise = v) }),
-    RatingRow("Flood risk", "None", "Severe", { it.floodRisk }, { r, v -> r.copy(floodRisk = v) }),
-    RatingRow("Road access", "Poor", "Excellent", { it.roadAccess }, { r, v -> r.copy(roadAccess = v) }),
-    RatingRow("Water supply", "Unreliable", "Always on", { it.water }, { r, v -> r.copy(water = v) }),
-    RatingRow("Power supply", "Frequent cuts", "Always on", { it.power }, { r, v -> r.copy(power = v) })
-)
-
 @Composable
 private fun AreaStep(
     state: ListingEditorUiState,
@@ -732,35 +729,7 @@ private fun AreaStep(
     Text("Rate the area", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
     Text("Tap a number from 1 to 5. Leave blank if you're not sure.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.height(12.dp))
-    ratingRows.forEach { row ->
-        val value = row.get(state.ratings)
-        Column(Modifier.padding(bottom = 14.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(row.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                Text("1 = ${row.low} · 5 = ${row.high}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (1..5).forEach { n ->
-                    val selected = value == n
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-                            .border(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-                            .clickable(enabled = enabled) {
-                                onEdit { it.copy(ratings = row.set(it.ratings, if (selected) null else n)) }
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("$n", style = MaterialTheme.typography.labelLarge, color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-            }
-        }
-    }
+    EnvironmentRatingsPicker(state.ratings, enabled) { r -> onEdit { it.copy(ratings = r) } }
 
     if (adding) AddPlaceDialog(onDismiss = { adding = false }) { type, name, km, walk ->
         adding = false

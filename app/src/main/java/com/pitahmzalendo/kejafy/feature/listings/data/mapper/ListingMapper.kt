@@ -27,7 +27,9 @@ fun ListingFeedItemDto.toDomain(): PropertyListing {
         likeCount = likeCount,
         commentCount = commentCount,
         likedByMe = likedByMe,
-        distanceKm = distanceKm
+        distanceKm = distanceKm,
+        isFeatured = featured,
+        verification = verificationLevel.toVerificationLevel(verified)
     )
 }
 
@@ -53,9 +55,16 @@ fun ListingFeedItemDto.toReel(): PropertyReel? {
         commentCount = commentCount,
         nearby = amenities.map { it.toDomain() }.sortedBy { it.distanceMeters ?: Int.MAX_VALUE },
         environment = environmentProfile?.toDomain(),
-        distanceKm = distanceKm
+        distanceKm = distanceKm,
+        isFeatured = featured,
+        verification = verificationLevel.toVerificationLevel(verified)
     )
 }
+
+/** A verified listing with an unknown (newer) level still shows as verified. */
+fun String?.toVerificationLevel(verified: Boolean): VerificationLevel? =
+    if (!verified) null
+    else VerificationLevel.entries.firstOrNull { it.name == this } ?: VerificationLevel.DOCUMENTS_CHECKED
 
 // Unknown values from a newer backend shouldn't crash the app.
 private fun String?.toListingType(): ListingType? =
@@ -119,6 +128,7 @@ fun <T, R> PageDto<T>.toDomain(mapper: (T) -> R): PagedResult<R> {
 
 fun CommentDto.toDomain(): ListingComment = ListingComment(
     id = id,
+    authorId = authorId,
     authorName = authorName,
     authorAvatarUrl = authorAvatarUrl,
     body = body,

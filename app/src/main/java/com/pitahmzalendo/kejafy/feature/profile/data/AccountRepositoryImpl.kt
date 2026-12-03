@@ -1,12 +1,13 @@
 package com.pitahmzalendo.kejafy.feature.profile.data
 
+import com.pitahmzalendo.kejafy.feature.profile.domain.CardCheckout
+
 import com.pitahmzalendo.kejafy.core.auth.UserRole
+import com.pitahmzalendo.kejafy.feature.agent.domain.model.SellerType
 import com.pitahmzalendo.kejafy.feature.profile.domain.AccountRepository
 import com.pitahmzalendo.kejafy.feature.profile.domain.Membership
-import com.pitahmzalendo.kejafy.feature.profile.domain.MembershipPlan
 import com.pitahmzalendo.kejafy.feature.profile.domain.PaymentState
 import com.pitahmzalendo.kejafy.feature.profile.domain.PaymentUpdate
-import com.pitahmzalendo.kejafy.feature.profile.domain.PlanPrice
 import com.pitahmzalendo.kejafy.feature.profile.domain.UserProfile
 
 class AccountRepositoryImpl(private val api: AccountApi) : AccountRepository {
@@ -20,15 +21,30 @@ class AccountRepositoryImpl(private val api: AccountApi) : AccountRepository {
     override suspend fun getMembership() = runCatching {
         val dto = api.getMembership()
         Membership(
+            freePeriodActive = dto.freePeriodActive,
+            freePeriodEndsAt = dto.freePeriodEndsAt,
             active = dto.active,
-            plan = dto.plan?.toPlan(),
+            planCode = dto.plan,
+            planName = dto.planName,
             expiresAt = dto.expiresAt,
-            plans = dto.plans.mapNotNull { p -> p.plan.toPlan()?.let { PlanPrice(it, p.amount, p.currency) } }
+            listingLimit = dto.listingLimit,
+            activeListings = dto.activeListings.toInt(),
+            freeListingLimit = dto.freeListingLimit,
+            canBuyPlans = dto.canBuyPlans,
+            plans = dto.plans.orEmpty().map { it.toDomain() }.sortedBy { it.displayOrder }
         )
     }
 
-    override suspend fun payWithMpesa(plan: MembershipPlan, phoneNumber: String) = runCatching {
-        api.payWithMpesa(MpesaPaymentRequestDto(plan.name, phoneNumber.replace(" ", ""))).transactionId
+    override suspend fun payWithMpesa(planCode: String, phoneNumber: String) = runCatching {
+        api.payWithMpesa(MpesaPaymentRequestDto(planCode, phoneNumber.replace(" ", ""))).transactionId
+    }
+
+    override suspend fun getFeaturedPackages() = runCatching {
+        api.getFeaturedPackages().map { it.toDomain() }.sortedBy { it.displayOrder }
+    }
+
+    override suspend fun payForFeature(listingId: Long, packageCode: String, phoneNumber: String) = runCatching {
+        api.payForFeature(FeaturedMpesaPaymentRequestDto(listingId, packageCode, phoneNumber.replace(" ", ""))).transactionId
     }
 
     override suspend fun getPaymentStatus(transactionId: Long) = runCatching {
@@ -40,8 +56,6 @@ class AccountRepositoryImpl(private val api: AccountApi) : AccountRepository {
         )
     }
 
-    private fun String.toPlan() = MembershipPlan.entries.firstOrNull { it.name == this }
-
     private fun UserProfileDto.toDomain() = UserProfile(
         id = id,
         firstName = firstName.orEmpty(),
@@ -49,6 +63,16 @@ class AccountRepositoryImpl(private val api: AccountApi) : AccountRepository {
         email = email,
         phoneNumber = phoneNumber,
         avatarUrl = avatarUrl,
-        role = UserRole.entries.firstOrNull { it.name == role } ?: UserRole.CUSTOMER
+        role = UserRole.entries.firstOrNull { it.name == role } ?: UserRole.CUSTOMER,
+        sellerType = SellerType.entries.firstOrNull { it.name == sellerType }
     )
+
+    override suspend fun startCardPayment(planCode: String) = runCatching {
+        api.payByCard(CardPaymentRequestDto(planCode)).let { CardCheckout(it.transactionId, it.clientSecret, it.publishableKey) }
+    }
+
+    override suspend fun startFeatureCardPayment(listingId: Long, packageCode: String) = runCatching {
+        api.payForFeatureByCard(FeaturedCardPaymentRequestDto(listingId, packageCode))
+            .let { CardCheckout(it.transactionId, it.clientSecret, it.publishableKey) }
+    }
 }

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pitahmzalendo.kejafy.core.location.LocationTracker
+import com.pitahmzalendo.kejafy.core.network.httpCode
 import com.pitahmzalendo.kejafy.core.network.userMessage
 import com.pitahmzalendo.kejafy.feature.agent.data.MediaTools
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.AgentListing
@@ -52,6 +53,8 @@ data class ListingEditorUiState(
     val isSaving: Boolean = false,
     val upload: UploadProgress? = null,
     val message: String? = null,
+    /** Set when submitting hit the seller plan's active-listing limit (HTTP 402); the screen offers an upgrade. */
+    val limitReached: String? = null,
     /** Set after submit/archive; the screen closes. */
     val done: Boolean = false
 ) {
@@ -243,9 +246,16 @@ class ListingEditorViewModel(
         viewModelScope.launch {
             repository.submit(listing.id)
                 .onSuccess { _uiState.update { it.copy(isSaving = false, done = true, message = "Sent for review. We'll publish it once approved.") } }
-                .onFailure { e -> _uiState.update { it.copy(isSaving = false, message = e.userMessage("Couldn't submit the listing.")) } }
+                .onFailure { e ->
+                    _uiState.update {
+                        if (e.httpCode == 402) it.copy(isSaving = false, limitReached = e.userMessage("You've reached your plan's listing limit."))
+                        else it.copy(isSaving = false, message = e.userMessage("Couldn't submit the listing."))
+                    }
+                }
         }
     }
+
+    fun dismissLimitReached() = _uiState.update { it.copy(limitReached = null) }
 
     fun archive() {
         val listing = _uiState.value.listing ?: return

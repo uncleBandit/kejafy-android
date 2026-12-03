@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.profile.presentation
 
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -65,7 +67,9 @@ fun ProfileScreen(
     onSignOutClick: () -> Unit,
     onAgentClick: () -> Unit,
     onAdminClick: () -> Unit,
+    onAdminBillingClick: () -> Unit,
     onMembershipClick: () -> Unit,
+    onMyReportsClick: () -> Unit,
     onEditProfileClick: () -> Unit,
     onComingSoon: (String) -> Unit,
     onMessageShown: () -> Unit,
@@ -108,34 +112,43 @@ fun ProfileScreen(
             Spacer(Modifier.height(24.dp))
             SectionLabel("Your KejaFy")
             MenuCard {
-                MenuRow(
-                    Icons.Rounded.WorkspacePremium,
-                    "Membership",
-                    when {
-                        !state.isSignedIn -> "Unlock prices, locations and agent chat"
-                        state.membership?.active == true -> "Active until ${formatInstant(state.membership.expiresAt) ?: "—"}"
-                        else -> "Free plan · upgrade to unlock everything"
-                    },
-                    KejaAmber,
-                    onClick = onMembershipClick
-                )
                 MenuRow(Icons.Rounded.Tune, "Home preferences", "Area, type and budget") {
                     onComingSoon("Editing preferences is coming soon.")
                 }
-                val isAgent = state.user?.role == UserRole.AGENT || state.user?.role == UserRole.ADMIN
+                val isSeller = state.user?.role == UserRole.AGENT || state.user?.role == UserRole.ADMIN
                 MenuRow(
                     Icons.Rounded.Storefront,
-                    if (isAgent) "Agent dashboard" else "List your property",
-                    if (isAgent) "Your listings, videos and reviews" else "Become a verified agent",
+                    if (isSeller) "Seller dashboard" else "List your property",
+                    if (isSeller) "Your listings, videos and reviews" else "For agents, owners and developers. Start free.",
                     onClick = onAgentClick
                 )
+                // Plans are for sellers only; finding a home is free.
+                if (state.user?.role == UserRole.AGENT) {
+                    val membership = state.membership
+                    MenuRow(
+                        Icons.Rounded.WorkspacePremium,
+                        "Seller plan",
+                        when {
+                            membership == null -> "Plans and listing limits"
+                            membership.freePeriodActive -> "Free launch period · unlimited until ${formatInstant(membership.freePeriodEndsAt) ?: "—"}"
+                            membership.atLimit -> "${membership.planLabel} · limit reached, upgrade to list more"
+                            membership.active -> "${membership.planLabel} · " +
+                                (membership.listingLimit?.let { "${membership.activeListings} of $it listings" } ?: "unlimited listings") +
+                                " · until ${formatInstant(membership.expiresAt) ?: "—"}"
+                            else -> "Free · ${membership.activeListings} of ${membership.listingLimit} listings used"
+                        },
+                        KejaAmber,
+                        onClick = onMembershipClick
+                    )
+                }
             }
 
             if (state.user?.role == UserRole.ADMIN) {
                 Spacer(Modifier.height(20.dp))
                 SectionLabel("Admin")
                 MenuCard {
-                    MenuRow(Icons.Rounded.AdminPanelSettings, "Admin console", "Review agents, listings and reports", onClick = onAdminClick)
+                    MenuRow(Icons.Rounded.AdminPanelSettings, "Admin console", "Review sellers, listings and reports", onClick = onAdminClick)
+                    MenuRow(Icons.Rounded.Payments, "Plans & pricing", "Seller plans, free period and featuring", KejaAmber, onClick = onAdminBillingClick)
                 }
             }
 
@@ -144,6 +157,9 @@ fun ProfileScreen(
             MenuCard {
                 MenuRow(Icons.Rounded.HelpOutline, "Help & safety", "Avoid scams, report a listing") {
                     onComingSoon("Help centre is coming soon.")
+                }
+                if (state.isSignedIn) {
+                    MenuRow(Icons.Rounded.Flag, "My reports", "Listings and sellers you reported, and what happened", onClick = onMyReportsClick)
                 }
             }
 
@@ -179,14 +195,14 @@ private fun GuestCard(onSignInClick: () -> Unit) {
         Text("You're browsing as a guest", color = Color.White, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Sign in to get the most out of KejaFy.",
+            "Signing up is free. No subscription, no fees for home seekers.",
             color = Color.White.copy(alpha = 0.72f),
             style = MaterialTheme.typography.bodyMedium
         )
         Spacer(Modifier.height(18.dp))
-        Benefit(Icons.Rounded.Lock, "See prices and exact locations")
-        Benefit(Icons.Rounded.ChatBubble, "Chat directly with verified agents")
-        Benefit(Icons.Rounded.Favorite, "Save homes and get price-drop alerts")
+        Benefit(Icons.Rounded.Lock, "See every price and exact location")
+        Benefit(Icons.Rounded.ChatBubble, "Chat directly with verified sellers")
+        Benefit(Icons.Rounded.Favorite, "Save homes and ask questions")
         Spacer(Modifier.height(20.dp))
         Button(
             onClick = onSignInClick,
@@ -267,7 +283,7 @@ private fun UserCard(user: UserProfile?, onEditClick: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     when (role) {
-                        UserRole.AGENT -> "Agent"
+                        UserRole.AGENT -> user.sellerType?.label ?: "Seller"
                         UserRole.ADMIN -> "Admin"
                         UserRole.CUSTOMER -> "Home seeker"
                     },

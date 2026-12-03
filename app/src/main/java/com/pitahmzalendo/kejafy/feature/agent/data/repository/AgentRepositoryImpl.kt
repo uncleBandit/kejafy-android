@@ -17,6 +17,7 @@ import com.pitahmzalendo.kejafy.feature.agent.domain.model.EnvironmentRatings
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.ListingFields
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.ListingStatus
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.NearbyPlaceType
+import com.pitahmzalendo.kejafy.feature.agent.domain.model.SellerType
 import com.pitahmzalendo.kejafy.feature.agent.domain.model.UploadPurpose
 import com.pitahmzalendo.kejafy.feature.agent.domain.repository.AgentRepository
 import com.pitahmzalendo.kejafy.feature.agent.data.toDomain
@@ -39,8 +40,8 @@ class AgentRepositoryImpl(
         }
     }
 
-    override suspend fun apply(idNumber: String, idFrontRef: String, idBackRef: String?, selfieRef: String?) = runCatching {
-        api.apply(AgentApplicationRequestDto(idNumber, idFrontRef, idBackRef, selfieRef)).toDomain()
+    override suspend fun apply(sellerType: SellerType, idNumber: String, idFrontRef: String, idBackRef: String?, selfieRef: String?) = runCatching {
+        api.apply(AgentApplicationRequestDto(sellerType.name, idNumber, idFrontRef, idBackRef, selfieRef)).toDomain()
     }
 
     override suspend fun getMyListings() = runCatching { api.getMyListings().items.map { it.toDomain() } }
@@ -96,4 +97,6 @@ class AgentRepositoryImpl(
         latitude = latitude,
         longitude = longitude
     )
+
+    override suspend fun getMyStanding() = runCatching { api.getMyStanding().toDomain() }
 }

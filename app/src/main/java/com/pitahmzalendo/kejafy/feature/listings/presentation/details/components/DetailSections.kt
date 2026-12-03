@@ -1,5 +1,7 @@
 package com.pitahmzalendo.kejafy.feature.listings.presentation.details.components
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -268,8 +270,30 @@ fun QuestionsSection(
     postedCount: Int,
     onPost: (String) -> Unit,
     onReplyTo: (ListingComment?) -> Unit,
-    onSignInClick: () -> Unit
+    onSignInClick: () -> Unit,
+    /** Authors can delete their own comments; admins any. */
+    canDelete: (ListingComment) -> Boolean = { false },
+    onDelete: (ListingComment) -> Unit = {}
 ) {
+    var deleting by remember { mutableStateOf<ListingComment?>(null) }
+    deleting?.let { comment ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete this comment?") },
+            text = {
+                Text(
+                    if (comment.parentId == null) "Replies to it will be hidden too. This can't be undone."
+                    else "This can't be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { deleting = null; onDelete(comment) }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }
+        )
+    }
     SectionHeader(
         "Questions",
         if (totalCount > 0) "$totalCount from people interested in this home" else "Ask the agent anything about this home"
@@ -308,8 +332,15 @@ fun QuestionsSection(
             Column(Modifier.padding(vertical = 6.dp)) {
                 val replies = comments.filter { it.parentId != null }.groupBy { it.parentId }
                 comments.filter { it.parentId == null }.forEach { question ->
-                    CommentRow(question, isReply = false, onReply = if (isSignedIn) ({ onReplyTo(question) }) else null)
-                    replies[question.id].orEmpty().forEach { CommentRow(it, isReply = true, onReply = null) }
+                    CommentRow(
+                        question,
+                        isReply = false,
+                        onReply = if (isSignedIn) ({ onReplyTo(question) }) else null,
+                        onDelete = if (canDelete(question)) ({ deleting = question }) else null
+                    )
+                    replies[question.id].orEmpty().forEach { reply ->
+                        CommentRow(reply, isReply = true, onReply = null, onDelete = if (canDelete(reply)) ({ deleting = reply }) else null)
+                    }
                 }
             }
         }
@@ -391,7 +422,7 @@ private fun QuestionComposer(
 }
 
 @Composable
-private fun CommentRow(comment: ListingComment, isReply: Boolean, onReply: (() -> Unit)?) {
+private fun CommentRow(comment: ListingComment, isReply: Boolean, onReply: (() -> Unit)?, onDelete: (() -> Unit)?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -407,17 +438,33 @@ private fun CommentRow(comment: ListingComment, isReply: Boolean, onReply: (() -
             }
             Spacer(Modifier.height(2.dp))
             Text(comment.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            if (onReply != null) {
-                Text(
-                    "Reply",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onReply)
-                        .padding(vertical = 2.dp)
-                )
+            if (onReply != null || onDelete != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (onReply != null) {
+                        Text(
+                            "Reply",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onReply)
+                                .padding(vertical = 2.dp)
+                        )
+                    }
+                    if (onDelete != null) {
+                        Text(
+                            "Delete",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .clip(CircleShape)
+                                .clickable(onClick = onDelete)
+                                .padding(vertical = 2.dp)
+                        )
+                    }
+                }
             }
         }
     }

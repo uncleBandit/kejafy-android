@@ -1,5 +1,8 @@
 package com.pitahmzalendo.kejafy.feature.listings.presentation.search
 
+import com.pitahmzalendo.kejafy.ui.theme.KejaAmber
+import com.pitahmzalendo.kejafy.ui.components.CompactListingCard
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -175,6 +178,9 @@ fun SearchScreen(
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
+                    if (state.isBrowsing && state.featured.isNotEmpty()) {
+                        item(key = "featured") { FeaturedStrip(state.featured, onListingClick) }
+                    }
                     items(state.results, key = { it.id }) { listing ->
                         ListingResultCard(
                             listing = listing,
@@ -317,5 +323,22 @@ private fun Message(icon: ImageVector, title: String, body: String, action: Stri
         Spacer(Modifier.height(6.dp))
         Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         TextButton(onClick = onAction, modifier = Modifier.padding(top = 12.dp)) { Text(action) }
+    }
+}
+
+@Composable
+private fun FeaturedStrip(listings: List<PropertyListing>, onListingClick: (Long) -> Unit) {
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("★", color = KejaAmber, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.width(6.dp))
+            Text("Featured homes", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        }
+        Spacer(Modifier.height(10.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(listings, key = { it.id }) { listing ->
+                CompactListingCard(listing, onClick = { onListingClick(listing.id) }, modifier = Modifier.width(290.dp))
+            }
+        }
     }
 }
