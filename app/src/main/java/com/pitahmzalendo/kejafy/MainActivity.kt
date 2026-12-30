@@ -3,6 +3,7 @@ package com.pitahmzalendo.kejafy
 import com.pitahmzalendo.kejafy.feature.profile.presentation.HomePreferencesViewModel
 import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminSellerStandingViewModel
 import com.pitahmzalendo.kejafy.feature.profile.presentation.MyReportsViewModel
+import com.pitahmzalendo.kejafy.feature.listings.presentation.seller.SellerProfileViewModel
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -292,6 +293,14 @@ class MainActivity : ComponentActivity() {
                         }
                     )
 
+                    val sellerProfileViewModel: SellerProfileViewModel = viewModel(
+                        factory = object : ViewModelProvider.Factory {
+                            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                                return SellerProfileViewModel(listingRepo) as T
+                            }
+                        }
+                    )
+
                     val myReportsViewModel: MyReportsViewModel = viewModel(
                         factory = object : ViewModelProvider.Factory {
                             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -362,6 +371,7 @@ class MainActivity : ComponentActivity() {
                                 featureListingViewModel = featureListingViewModel,
                                 adminListingToolsViewModel = adminListingToolsViewModel,
                                 myReportsViewModel = myReportsViewModel,
+                                sellerProfileViewModel = sellerProfileViewModel,
                                 homePreferencesViewModel = homePreferencesViewModel,
                                 adminSellerStandingViewModel = adminSellerStandingViewModel,
                                 membershipViewModel = membershipViewModel,

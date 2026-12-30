@@ -5,6 +5,8 @@ import com.pitahmzalendo.kejafy.feature.profile.presentation.HomePreferencesScre
 import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminSellerStandingViewModel
 import com.pitahmzalendo.kejafy.feature.admin.presentation.AdminSellerStandingScreen
 import com.pitahmzalendo.kejafy.feature.profile.presentation.MyReportsViewModel
+import com.pitahmzalendo.kejafy.feature.listings.presentation.seller.SellerProfileScreen
+import com.pitahmzalendo.kejafy.feature.listings.presentation.seller.SellerProfileViewModel
 import com.pitahmzalendo.kejafy.feature.profile.presentation.MyReportsScreen
 import androidx.compose.ui.platform.LocalUriHandler
 import com.pitahmzalendo.kejafy.core.auth.UserRole
@@ -85,6 +87,7 @@ fun KejafyNavHost(
     featureListingViewModel: FeatureListingViewModel,
     adminListingToolsViewModel: AdminListingToolsViewModel,
     myReportsViewModel: MyReportsViewModel,
+    sellerProfileViewModel: SellerProfileViewModel,
     homePreferencesViewModel: HomePreferencesViewModel,
     adminSellerStandingViewModel: AdminSellerStandingViewModel,
     membershipViewModel: MembershipViewModel,
@@ -266,7 +269,8 @@ fun KejafyNavHost(
                 onBackClick = { navController.popBackStack() },
                 onListingClick = { id -> navController.navigate(Screen.PropertyDetails.createRoute(id)) },
                 onMessageShown = chatViewModel::messageShown,
-                onReport = chatViewModel::reportOtherParticipant
+                onReport = chatViewModel::reportOtherParticipant,
+                onSellerClick = { navController.navigate(Screen.SellerProfile.createRoute(it)) }
             )
         }
 
@@ -313,7 +317,36 @@ fun KejafyNavHost(
                 onSetFeatured = propertyDetailsViewModel::setFeatured,
                 onAdminToolsClick = { navController.navigate(Screen.AdminListingTools.createRoute(propertyId)) },
                 currentUserId = if (isSignedIn()) profileState.user?.id else null,
-                onDeleteComment = propertyDetailsViewModel::deleteComment
+                onDeleteComment = propertyDetailsViewModel::deleteComment,
+                onSellerClick = { navController.navigate(Screen.SellerProfile.createRoute(it)) }
+            )
+        }
+
+        composable(
+            route = Screen.SellerProfile.route,
+            arguments = listOf(navArgument("sellerId") { type = NavType.LongType })
+        ) { backStackEntry ->
+            val sellerId = backStackEntry.arguments?.getLong("sellerId") ?: 0L
+            val state by sellerProfileViewModel.uiState.collectAsState()
+            val sellerSavedIds by favoritesViewModel.savedIds.collectAsState()
+            val signInState by signInViewModel.uiState.collectAsState()
+            LaunchedEffect(sellerId) { sellerProfileViewModel.start(sellerId) }
+            // Back from signing in: the full name, photo and prices are now visible.
+            LaunchedEffect(signInState.isSignedIn) {
+                if (signInState.isSignedIn && state.profile?.isLocked == true) sellerProfileViewModel.start(sellerId, force = true)
+            }
+            SellerProfileScreen(
+                state = state,
+                isSignedIn = isSignedIn(),
+                savedIds = sellerSavedIds,
+                onBackClick = { navController.popBackStack() },
+                onSignInClick = { navController.navigate(Screen.Auth.route) },
+                onRetry = sellerProfileViewModel::load,
+                onListingClick = { navController.navigate(Screen.PropertyDetails.createRoute(it.id)) },
+                onSaveClick = { listing -> favoritesViewModel.toggle(listing.toSaved()) },
+                onLoadMore = sellerProfileViewModel::loadMore,
+                onReport = sellerProfileViewModel::report,
+                onMessageShown = sellerProfileViewModel::messageShown
             )
         }
 

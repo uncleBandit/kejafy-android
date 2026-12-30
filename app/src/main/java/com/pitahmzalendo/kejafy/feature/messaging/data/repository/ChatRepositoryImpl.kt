@@ -15,6 +15,7 @@ class ChatRepositoryImpl(private val api: ChatApi) : ChatRepository {
                 otherParticipantId = dto.otherParticipantId,
                 otherParticipantName = dto.otherParticipantName,
                 otherParticipantAvatarUrl = dto.otherParticipantAvatarUrl,
+                otherParticipantIsSeller = dto.otherParticipantIsSeller,
                 lastMessage = null, // Backend doesn't return body in list
                 lastMessageAt = dto.lastMessageAt,
                 unreadCount = dto.unreadCount,
@@ -54,6 +55,7 @@ class ChatRepositoryImpl(private val api: ChatApi) : ChatRepository {
             otherParticipantId = dto.otherParticipantId,
             otherParticipantName = dto.otherParticipantName,
             otherParticipantAvatarUrl = dto.otherParticipantAvatarUrl,
+            otherParticipantIsSeller = dto.otherParticipantIsSeller,
             lastMessage = null,
             lastMessageAt = dto.lastMessageAt,
             unreadCount = dto.unreadCount,

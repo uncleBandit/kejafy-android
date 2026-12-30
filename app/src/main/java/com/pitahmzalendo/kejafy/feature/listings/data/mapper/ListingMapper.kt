@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.listings.data.mapper
 
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.AgentSummary
 import com.pitahmzalendo.kejafy.feature.listings.data.remote.dto.*
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.*
 import java.math.BigDecimal
@@ -22,7 +23,7 @@ fun ListingFeedItemDto.toDomain(): PropertyListing {
         amenities = amenities.map { it.toDomain() },
         media = videos.map { it.toDomain() },
         environmentScore = environmentProfile?.toDomain(),
-        agent = null,
+        agent = sellerId?.let { AgentSummary(it, sellerName.orEmpty(), phoneNumber = null, profileImageUrl = sellerAvatarUrl) },
         isLocked = locked,
         likeCount = likeCount,
         commentCount = commentCount,

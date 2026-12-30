@@ -40,6 +40,9 @@ sealed class Screen(val route: String) {
     object Chat : Screen("chat/{conversationId}") {
         fun createRoute(conversationId: Long) = "chat/$conversationId"
     }
+    object SellerProfile : Screen("seller/{sellerId}") {
+        fun createRoute(sellerId: Long) = "seller/$sellerId"
+    }
     object PropertyDetails : Screen("property_details/{propertyId}") {
         fun createRoute(propertyId: Long) = "property_details/$propertyId"
     }

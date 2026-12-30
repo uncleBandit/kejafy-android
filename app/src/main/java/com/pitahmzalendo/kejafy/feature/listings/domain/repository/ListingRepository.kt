@@ -1,5 +1,6 @@
 package com.pitahmzalendo.kejafy.feature.listings.domain.repository
 
+import com.pitahmzalendo.kejafy.feature.listings.domain.model.SellerProfile
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.MyReport
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingComment
 import com.pitahmzalendo.kejafy.feature.listings.domain.model.ListingFilters
@@ -37,4 +38,8 @@ interface ListingRepository {
     suspend fun getMyReports(): Result<List<MyReport>>
 
     suspend fun getFeaturedListings(): Result<List<PropertyListing>>
+
+    suspend fun getSeller(sellerId: Long): Result<SellerProfile>
+
+    suspend fun getSellerListings(sellerId: Long, cursor: String?): Result<PagedResult<PropertyListing>>
 }

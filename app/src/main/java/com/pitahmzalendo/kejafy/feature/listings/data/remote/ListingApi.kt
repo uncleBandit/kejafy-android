@@ -70,6 +70,18 @@ interface ListingApi {
     @GET("api/v1/reports/mine")
     suspend fun getMyReports(@Query("size") size: Int = 50): PageDto<MyReportDto>
 
+    /** A seller's public profile; 404 if they don't sell or are suspended. */
+    @GET("api/v1/feed/sellers/{id}")
+    suspend fun getSeller(@Path("id") sellerId: Long): SellerProfileDto
+
+    /** A seller's published listings, featured first. */
+    @GET("api/v1/feed/sellers/{id}/listings")
+    suspend fun getSellerListings(
+        @Path("id") sellerId: Long,
+        @Query("page") page: Int? = null,
+        @Query("size") size: Int? = null
+    ): PageDto<ListingFeedItemDto>
+
     /** Featured right now (paid promotion), for the featured strip. */
     @GET("api/v1/feed/featured")
     suspend fun getFeatured(@Query("size") size: Int = 10): PageDto<ListingFeedItemDto>
@@ -92,4 +104,16 @@ data class MyReportDto(
     val resolutionNotes: String?,
     val createdAt: String?,
     val reviewedAt: String?
+)
+
+data class SellerProfileDto(
+    val id: Long,
+    val name: String?,
+    val avatarUrl: String?,
+    val sellerType: String?,
+    /** yyyy-MM-dd */
+    val memberSince: String?,
+    val liveListings: Long,
+    val verifiedListings: Long,
+    val locked: Boolean
 )

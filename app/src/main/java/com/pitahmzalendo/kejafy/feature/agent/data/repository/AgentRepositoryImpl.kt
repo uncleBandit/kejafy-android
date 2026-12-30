@@ -36,7 +36,9 @@ class AgentRepositoryImpl(
         try {
             api.getMyApplication().toDomain()
         } catch (e: HttpException) {
-            if (e.code() == 404) null else throw e
+            // "No application yet". Servers before the fix answered 400 instead of
+            // 404, and nothing else about this bare GET can be a bad request.
+            if (e.code() == 404 || e.code() == 400) null else throw e
         }
     }
 
